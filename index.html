@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HiSam</title>
   <link rel="icon" id="favicon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="style.css?v=salons-11">
+  <link rel="stylesheet" href="style.css?v=salons-13">
+  <link rel="stylesheet" href="noel.css?v=noel-2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -32,6 +33,7 @@
       <div class="header-right">
         <button id="status-btn" class="status-btn" type="button"><span class="status-dot"></span><span class="status-label">Disponible</span></button>
         <button id="notif-btn" title="Activer les notifications">Notifications</button>
+        <a href="readme/" target="_blank" class="help-btn" title="Mode d'emploi et secrets de HiSam">?</a>
       </div>
     </header>
 
@@ -64,6 +66,21 @@
       <div id="video-area" class="video-area" style="display:none">
         <div id="video-grid" class="video-grid"></div>
       </div>
+
+      <!-- Chat du jour : ferme par defaut, s'efface a minuit -->
+      <section id="chat-panel" class="chat-panel" style="display:none" aria-label="Chat">
+        <div class="chat-head">
+          <strong class="chat-title">Chat</strong>
+          <button type="button" id="chat-close" class="chat-close" title="Fermer (Echap)">&times;</button>
+        </div>
+        <div id="chat-list" class="chat-list"></div>
+        <form id="chat-form" class="chat-form" autocomplete="off">
+          <input type="text" id="chat-input" maxlength="300" placeholder="Ecris a l'equipe...">
+          <button type="submit" class="chat-send" title="Envoyer">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          </button>
+        </form>
+      </section>
 
       <div id="already-open" class="world-overlay" style="display:none">
         <div>
@@ -109,6 +126,10 @@
             <div class="audio-level-bar" id="remote-level-bar"></div>
           </div>
         </div>
+        <button id="chat-btn" class="btn-mute chat-btn" title="Ouvrir le chat (C)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span id="chat-badge" class="chat-badge" style="display:none"></span>
+        </button>
         <button id="leave-room-btn" class="btn-leave-all" style="display:none">Quitter le salon</button>
       </div>
     </div>
@@ -123,7 +144,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="world.js?v=salons-6"></script>
+  <script src="noel.js?v=noel-2"></script>
   <script src="audio-processing.js?v=audio-2"></script>
-  <script src="app.js?v=salons-11"></script>
+  <script src="app.js?v=salons-13"></script>
 </body>
 </html>

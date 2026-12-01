@@ -19,3 +19,9 @@ procéduralement par le script (CC0).
 
 Generes par `tools/gen_characters.py` a partir de templates pixel art ecrits dans
 le script (CC0).
+
+## Costumes de Noel (assets/noel/characters.png)
+
+Generes par `tools/gen_noel.py` a partir de templates pixel art ecrits dans le
+script (CC0). Le decor des salons, le village et le traineau sont dessines par
+`noel.js` (CC0).

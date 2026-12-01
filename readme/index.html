@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HiSam — Mode d'emploi</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../noel.css?v=noel-2">
+  <style>
+    :root {
+      --card: #fffaf1;
+      --text: #2b1d1a;
+      --text-soft: #7d6a5c;
+      --accent: #c8202f;
+      --pine: #1d6b43;
+      --pine-dark: #123f29;
+      --gold: #f2c14e;
+      --snow: #f7fbff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      color: var(--text);
+      background: linear-gradient(#07112a, #1d3a72) fixed;
+      line-height: 1.55;
+    }
+    .page {
+      position: relative;
+      z-index: 1;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 2.5rem 16px 14rem;
+    }
+    .hero {
+      text-align: center;
+      color: #fff;
+      margin-bottom: 2.2rem;
+    }
+    .hero h1 {
+      font-family: 'Mountains of Christmas', serif;
+      font-size: clamp(2.6rem, 8vw, 4rem);
+      line-height: 1;
+      color: var(--gold);
+      text-shadow: 0 3px 0 #6b4a12, 0 0 30px rgba(242, 193, 78, 0.35);
+    }
+    .hero p {
+      margin-top: 0.6rem;
+      color: #dbe7f7;
+    }
+    .hero a {
+      color: var(--gold);
+      font-weight: 600;
+    }
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.4rem;
+      margin-top: 1.2rem;
+    }
+    .toc a {
+      padding: 0.3rem 0.75rem;
+      border: 1.5px solid rgba(242, 193, 78, 0.6);
+      border-radius: 999px;
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+      background: rgba(0, 0, 0, 0.2);
+    }
+    .toc a:hover { background: rgba(242, 193, 78, 0.2); }
+
+    .guide-card {
+      position: relative;
+      margin-bottom: 2rem;
+      padding: 1.4rem 1.5rem 1.5rem;
+      border: 2px solid #f3e6cf;
+      border-radius: 14px;
+      background: var(--card);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08), 0 10px 30px rgba(4, 10, 30, 0.45);
+      scroll-margin-top: 1.5rem;
+    }
+    .guide-card h2 {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: 'Mountains of Christmas', serif;
+      font-size: 1.9rem;
+      line-height: 1.1;
+      color: var(--accent);
+      margin-bottom: 0.6rem;
+    }
+    .guide-card h3 {
+      font-size: 0.95rem;
+      margin: 1.1rem 0 0.35rem;
+      color: var(--pine);
+    }
+    .guide-card p + p { margin-top: 0.55rem; }
+    .guide-card ul { margin: 0.4rem 0 0 1.2rem; }
+    .guide-card li { margin: 0.25rem 0; }
+    .guide-card code {
+      padding: 0.05rem 0.35rem;
+      border-radius: 5px;
+      background: #f3ead9;
+      font-size: 0.85em;
+    }
+    kbd {
+      display: inline-block;
+      min-width: 1.7em;
+      padding: 0.05rem 0.4rem;
+      border: 1px solid #d6c5a6;
+      border-bottom-width: 3px;
+      border-radius: 6px;
+      background: #fff;
+      font-family: inherit;
+      font-size: 0.82em;
+      font-weight: 700;
+      text-align: center;
+      color: var(--text);
+    }
+    .keys {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 0.5rem 1rem;
+      align-items: center;
+      margin-top: 0.6rem;
+    }
+    .note {
+      margin-top: 0.9rem;
+      padding: 0.6rem 0.8rem;
+      border-radius: 10px;
+      background: #fff3d6;
+      border: 1px dashed #e0b85a;
+      font-size: 0.88rem;
+    }
+    .costumes {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 0.6rem;
+      margin-top: 0.8rem;
+    }
+    .costume {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.7rem 0.5rem;
+      border-radius: 12px;
+      background: #f3ead9;
+      text-align: center;
+    }
+    .costume canvas {
+      width: 72px;
+      height: 84px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .costume strong { font-size: 0.85rem; }
+    .costume span { font-size: 0.75rem; color: var(--text-soft); line-height: 1.35; }
+    details {
+      margin-top: 0.6rem;
+      border-radius: 10px;
+      background: #f8f1e4;
+      border: 1px solid #eadcc2;
+    }
+    details summary {
+      padding: 0.6rem 0.8rem;
+      cursor: pointer;
+      font-weight: 700;
+      list-style: none;
+    }
+    details summary::before { content: "\1F381  "; }
+    details[open] summary { border-bottom: 1px dashed #e0c9a0; }
+    details .egg { padding: 0.6rem 0.9rem 0.8rem; }
+    .eggs {
+      display: grid;
+      gap: 0.6rem;
+    }
+    .eggs > div {
+      padding-left: 0.8rem;
+      border-left: 3px solid var(--gold);
+    }
+    .eggs b { color: var(--accent); }
+    .back {
+      display: inline-block;
+      margin-top: 0.4rem;
+      padding: 0.6rem 1.2rem;
+      border-radius: 999px;
+      background: var(--pine);
+      color: #fff;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    @media (max-width: 520px) {
+      .guide-card { padding: 1.2rem 1rem; }
+      .keys { grid-template-columns: 1fr; gap: 0.15rem 0; }
+      .keys dd { margin-bottom: 0.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <h1>Le mode d'emploi de HiSam</h1>
+      <p>Tout ce qu'il y a à savoir, et quelques secrets. <a href="../">Retour à HiSam</a></p>
+      <nav class="toc">
+        <a href="#bases">Les bases</a>
+        <a href="#bouger">Bouger</a>
+        <a href="#bataille">Boules de neige</a>
+        <a href="#costumes">Costumes</a>
+        <a href="#chat">Chat</a>
+        <a href="#avent">Calendrier</a>
+        <a href="#traineau">Traîneau</a>
+        <a href="#secrets">Secrets</a>
+      </nav>
+    </section>
+
+    <section class="guide-card room-card" id="bases">
+      <h2>Les bases</h2>
+      <p>HiSam, ce sont des salons vocaux pour l'équipe, dans le navigateur. Tu donnes ton prénom une fois, et tu arrives dans le hall, <b>micro coupé</b>. Un clic sur « Rejoindre » et tu es dans un salon : tout le monde dedans s'entend. Un seul salon à la fois.</p>
+      <p>Les salons sont rangés <b>dans le même ordre pour tout le monde</b> : Samsam, Mel, Yael, puis les autres par ordre alphabétique. Ton salon n'est pas remonté en haut, c'est voulu : ça compte pour les batailles de boules de neige.</p>
+      <h3>Disponible / Occupé</h3>
+      <p>Le bouton en haut à droite. En <b>Occupé</b>, tu ne reçois ni son ni notification, personne ne peut te wizzer, et une boule de neige te recouvre de neige sans te secouer l'écran. Celui qui veut entrer dans ton salon doit cliquer deux fois.</p>
+      <h3>Le wizz</h3>
+      <p>Comme sur MSN : survole quelqu'un (ou touche-le sur mobile), bouton « Wizz ». Son écran tremble, des grelots sonnent. Dix secondes minimum entre deux wizz vers la même personne.</p>
+      <h3>Micro, caméra, écran</h3>
+      <p>Dans la barre du bas. Couper le micro le relâche vraiment. Recharger la page dans les deux minutes te ramène dans le même salon.</p>
+    </section>
+
+    <section class="guide-card room-card" id="bouger">
+      <h2>Bouger dans un salon</h2>
+      <p>Chacun a son personnage dans la bande de son salon. À l'arrêt, il s'assied à son établi et fabrique un jouet au marteau (toujours le même jouet pour une personne donnée).</p>
+      <dl class="keys">
+        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Marcher. Ou clique dans la bande de ton salon, ton personnage y va. On ne traverse personne.</dd>
+        <dt><kbd>Espace</kbd></dt><dd>Sauter. En marchant (ou tourné vers quelqu'un collé à toi), c'est un bond qui passe par-dessus les gens.</dd>
+        <dt><kbd>K</kbd></dt><dd>Lancer une boule de neige (voir plus bas).</dd>
+        <dt><kbd>↓</kbd> tenue</dt><dd>S'abriter derrière un mur de neige.</dd>
+        <dt><kbd>C</kbd></dt><dd>Ouvrir ou fermer le chat.</dd>
+      </dl>
+      <p class="note">Les touches ne marchent pas quand tu écris dans un champ (le chat par exemple) : tu peux taper tranquillement.</p>
+    </section>
+
+    <section class="guide-card room-card" id="bataille">
+      <h2>La bataille de boules de neige</h2>
+      <p><kbd>K</kbd> : ton personnage lance une boule de neige sur la personne la plus proche <b>dans la direction où il regarde</b> (sinon la plus proche tout court). Tout le monde la voit voler. Si elle touche : « POF ! », la cible devient toute blanche, grelotte, garde un tas de neige sur la tête, et elle se fait wizzer.</p>
+      <h3>Se défendre</h3>
+      <ul>
+        <li>Quand une boule arrive sur toi, un <b>« ! » jaune</b> clignote au-dessus de ta tête. Tu as un instant pour réagir.</li>
+        <li><b>Parer</b> : tiens <kbd>↓</kbd>. Ton personnage s'accroupit derrière un mur de neige, la boule s'y écrase (« Paré ! »). Le mur tient deux secondes et demie au plus, puis il faut un petit moment avant de pouvoir le relever : impossible de rester planqué toute la journée.</li>
+        <li><b>Esquiver</b> : <kbd>Espace</kbd> au bon moment, la boule passe sous toi et s'écrase par terre (« Raté ! »).</li>
+        <li>C'est toi qui décides si tu es touché : si tu as paré sur ton écran, tu n'es pas wizzé.</li>
+      </ul>
+      <h3>Seul dans ton salon ?</h3>
+      <p>La boule traverse le plancher et tombe dans <b>le premier salon occupé en dessous</b>, sur la personne la plus proche de ta place. Comme les salons sont dans le même ordre chez tout le monde, Samsam peut bombarder Mel, et Mel peut bombarder Yael. Personne en dessous ? Elle s'écrase par terre.</p>
+      <p class="note">Mêmes règles que le wizz : pas de secousse pour les Occupés, et au plus un wizz toutes les dix secondes de la part d'une même personne. Les petits tas de neige au sol fondent au bout d'un quart de minute.</p>
+    </section>
+
+    <section class="guide-card room-card" id="costumes">
+      <h2>Changer de costume</h2>
+      <p>Pour Noël, tout le monde est déguisé. Au début, un costume est tiré au sort pour toi (le même chez tout le monde). Pour en changer : <b>clique sur ton propre personnage</b>, dans ton salon. La garde-robe s'ouvre ; survole un costume pour le voir marcher, clique pour le mettre. Tout le monde le voit aussitôt, et il est mémorisé dans ton navigateur.</p>
+      <p>« Sans » remet ton personnage de tous les jours (celui-là se choisit sur <a href="../skin.html">skin.html</a>).</p>
+      <div class="costumes" id="costumes-grid"></div>
+    </section>
+
+    <section class="guide-card room-card" id="chat">
+      <h2>Le chat du jour</h2>
+      <p>Le bouton bulle, dans la barre du bas (ou <kbd>C</kbd>), ouvre le chat. Il est <b>fermé par défaut</b> ; une pastille rouge compte les messages arrivés pendant qu'il était fermé. <kbd>Échap</kbd> ou la croix le referme.</p>
+      <ul>
+        <li>Quand quelqu'un écrit, son message apparaît aussi <b>en bulle au-dessus de sa tête</b>, dans son salon, quelques secondes. Pratique pour suivre sans ouvrir le chat.</li>
+        <li>On ne garde que <b>la journée en cours</b> : à minuit (heure de Paris) tout s'efface et on repart d'une page blanche.</li>
+        <li>Rien de secret là-dedans : c'est stocké tel quel, à la vue de toute l'équipe.</li>
+      </ul>
+    </section>
+
+    <section class="guide-card room-card" id="avent">
+      <h2>Le calendrier de l'Avent</h2>
+      <p>En haut à droite, le bouton cadeau affiche le compte à rebours (« J-24 »…). Il se dandine quand la porte du jour n'a pas encore été ouverte. Une porte par jour, dans le désordre comme un vrai calendrier : blagues de papillotes, anecdotes sur Noël, et certaines portes déclenchent une surprise. Les portes des jours suivants refusent de s'ouvrir. Pas de triche.</p>
+    </section>
+
+    <section class="guide-card room-card" id="traineau">
+      <h2>Le traîneau du Père Noël</h2>
+      <p>Lève les yeux de temps en temps : le traîneau, tiré par trois rennes (Rudolph en tête, le nez allumé), traverse le ciel environ <b>toutes les trois minutes</b>, à la même heure chez tout le monde. Ça fait un bon prétexte pour crier « il est là ! ».</p>
+      <p><b>Clique dessus</b> pendant qu'il passe : il te lâche un cadeau qui tombe en bas de l'écran. Clique sur le cadeau pour l'ouvrir.</p>
+    </section>
+
+    <section class="guide-card room-card" id="secrets">
+      <h2>Les secrets</h2>
+      <p>Les easter eggs, pour ceux qui veulent tout savoir. Les autres peuvent chercher tout seuls.</p>
+      <details>
+        <summary>Afficher les secrets (spoilers !)</summary>
+        <div class="egg eggs">
+          <div><b>Ho ho ho.</b> Tape <code>hohoho</code> n'importe où (pas dans un champ texte) : une bulle « Ho ho ho ! » au-dessus de ta tête, chez tout le monde, avec des grelots. Marche aussi avec <code>joyeuxnoel</code>, et <code>vivelevent</code> joue l'air en boîte à musique.</div>
+          <div><b>Le code Konami.</b> <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>B</kbd> <kbd>A</kbd> : tempête de neige.</div>
+          <div><b>Le gui.</b> Il pend au plafond de chaque salon. Placez-vous à deux dessous…</div>
+          <div><b>Rudolph.</b> Avec le costume de renne, ton nez rouge s'allume quand tu parles.</div>
+          <div><b>Le bonhomme de neige</b> ne craint pas les boules de neige : il les mange, et grossit un peu (« Miam ! »).</div>
+          <div><b>Les chaussettes</b> sur la cheminée : une par personne présente dans le salon, avec son initiale brodée.</div>
+          <div><b>La neige s'accumule</b> sur le haut des salons et fond doucement. Bouge la souris vite de gauche à droite : le vent se lève.</div>
+          <div><b>Le cadeau du traîneau</b> contient une papillote, avec sa blague.</div>
+          <div><b>Le 6 décembre</b>, Saint-Nicolas fait pleuvoir des chocolats ; <b>le 21</b>, la nuit tombe sur HiSam ; d'autres portes du calendrier cachent une tempête, une boîte à musique, ou le traîneau en personne.</div>
+          <div><b>Le soir du réveillon</b> (le 24 à partir de 18 h, et le 25), la guirlande s'emballe et le traîneau passe toutes les deux minutes.</div>
+          <div><b>Impatient ?</b> Dans la console du navigateur, <code>Noel.sleighNow()</code> appelle le traîneau tout de suite (juste pour toi).</div>
+        </div>
+      </details>
+    </section>
+
+    <p style="text-align:center"><a class="back" href="../">Retour à HiSam</a></p>
+  </main>
+
+  <script src="../noel.js?v=noel-2"></script>
+  <script>
+    // Galerie des costumes, dessinee depuis la vraie planche
+    const DESCRIPTIONS = {
+      "pere-noel": "Le patron. Barbe, ceinture dorée, bottes.",
+      "mere-noel": "Lunettes dorées et tablier au houx.",
+      "lutin": "Bonnet à grelot et collants rayés.",
+      "renne": "Le nez s'allume quand tu parles.",
+      "bonhomme-de-neige": "Mange les boules de neige.",
+      "pain-d-epice": "Glaçage et boutons en bonbons.",
+      "casse-noisette": "Shako, épaulettes, mâchoire carrée.",
+      "pingouin": "Bonnet et écharpe tricotés.",
+      "grincheux": "Il a volé le costume du Père Noël.",
+      "sapin": "Ses boules clignotent quand il marche.",
+    };
+    const grid = document.getElementById("costumes-grid");
+    if (window.Noel) {
+      Noel.loadCostumes().then(() => {
+        const m = Noel.meta();
+        (m.variants || []).forEach((v, i) => {
+          const card = document.createElement("div");
+          card.className = "costume";
+          const c = document.createElement("canvas");
+          c.width = m.frameW;
+          c.height = m.frameH;
+          const ctx = c.getContext("2d");
+          let t0 = performance.now() + i * 90;
+          const draw = (t) => {
+            ctx.clearRect(0, 0, c.width, c.height);
+            const f = m.walkCycle[Math.floor((t - t0) / 140) % m.walkCycle.length] || 0;
+            Noel.drawFrame(ctx, i, 0, Math.abs(f), 0, 0);
+            requestAnimationFrame(draw);
+          };
+          requestAnimationFrame(draw);
+          const name = document.createElement("strong");
+          name.textContent = v.label;
+          const desc = document.createElement("span");
+          desc.textContent = DESCRIPTIONS[v.key] || "";
+          card.append(c, name, desc);
+          grid.appendChild(card);
+        });
+      });
+    }
+  </script>
+</body>
+</html>

@@ -55,6 +55,25 @@ Cliquer sur quelqu'un d'occupé te fait marcher jusqu'à devant sa cabine. Là, 
 
 Dans un salon, **espace fait sauter ton personnage** (tout le monde le voit ; en marchant ou tourné vers quelqu'un, il bondit en avant et passe par-dessus les gens), et **K lance une bombe à eau** : ton personnage la jette vers le plus proche dans la direction où il regarde (sinon le plus proche tout court), elle retombe sur sa tête, éclate, il devient tout bleu un instant et ça lui envoie un wizz (mêmes règles : pas sur les Occupés, dix secondes entre deux wizz). Tout le salon voit la bombe voler. Seul dans ton salon, elle traverse le sol et tombe dans le premier salon occupé en dessous, sur la personne la plus proche de ta place ; s'il n'y en a pas, elle s'écrase par terre.
 
+Pour parer : **flèche du bas** (tenue) et ton personnage s'accroupit derrière un mur de neige, la bombe s'y écrase (deux secondes et demie au plus, puis une courte recharge). Un **saut** au bon moment la fait passer dessous. Quand une bombe arrive sur toi, un « ! » s'affiche au-dessus de ta tête. C'est la cible qui décide si elle est touchée, et qui se fait wizzer.
+
+Les salons s'affichent **dans le même ordre pour tout le monde** : Samsam, Mel, Yael (le nom ou un mot du nom), puis les autres par ordre alphabétique. Ton salon n'est plus remonté en tête, pour que « le salon d'en dessous » soit le même pour tous.
+
+## Noël
+
+Le thème de Noël (`noel.js`, `noel.css`) s'allume et s'éteint à la main : la constante `NOEL`, en haut de `noel.js` (pas de date). Le mode d'emploi complet, avec tous les secrets, est en ligne sur **`/readme`** (`readme/index.html`), lié depuis le « ? » de l'en-tête et la garde-robe. Ciel étoilé avec aurore boréale et lune, village enneigé, neige qui tombe (le vent suit la souris) et **s'accumule sur les salons**, guirlande lumineuse sous l'en-tête. Chaque salon devient un atelier en pixel art : sapin, fenêtres sur la nuit, cheminée avec **une chaussette par personne présente, à son initiale**, gui. À l'arrêt, chacun fabrique un jouet sur son établi, au marteau.
+
+- **Costumes** : Père Noël, Mère Noël, lutin, renne au nez rouge (le nez s'allume quand il parle), bonhomme de neige (il adore les boules de neige), pain d'épice, casse-noisette, pingouin, le Grincheux, sapin. Chacun en a un tiré au sort ; **clic sur son propre personnage** pour ouvrir la garde-robe (une astuce le signale une fois). « Sans » remet le personnage de tous les jours.
+- **Boules de neige** à la place des bombes à eau (K), avec « POF ! », un tas de neige sur la tête et un tas au sol.
+- **Calendrier de l'Avent** dans l'en-tête (J-24...) : une porte par jour, blagues de papillotes, anecdotes, et quelques surprises (pluie de chocolats à la Saint-Nicolas, boîte à musique, tempête de neige, nuit du solstice).
+- **Le traîneau** passe à la même heure chez tout le monde (environ toutes les trois minutes, toutes les deux le soir du réveillon) ; un clic dessus fait tomber un cadeau à ouvrir. `Noel.sleighNow()` dans la console pour l'appeler.
+- Taper `hohoho`, `joyeuxnoel` ou `vivelevent` hors d'un champ : une bulle au-dessus de sa tête, chez tout le monde. Le code Konami déclenche une tempête. Deux personnes sous le gui...
+- Les sons deviennent des clochettes de traîneau.
+
+## Le chat du jour
+
+Le bouton bulle de la barre du bas (ou la touche `C`) ouvre le chat, fermé par défaut ; une pastille compte les messages arrivés pendant qu'il était fermé. Un message s'affiche aussi quelques secondes en bulle au-dessus de la tête de celui qui l'écrit. Seule la journée en cours est gardée : les messages vivent dans `/chat/AAAA-MM-JJ` (heure de Paris), on passe au jour suivant à minuit et les jours précédents sont effacés. Rien de privé : c'est en clair dans Firebase.
+
 Un seul onglet HiSam à la fois par navigateur : si un autre est déjà ouvert, un bouton « Utiliser cet onglet » permet de continuer ici, l'autre onglet se retire.
 
 ## Fichiers
@@ -62,6 +81,9 @@ Un seul onglet HiSam à la fois par navigateur : si un autre est déjà ouvert, 
 ```text
 index.html      les salons (et le bureau)
 skin.html       choisir son personnage (page cachée)
+noel.js         le thème de Noël (décor, neige, costumes, calendrier, traîneau)
+noel.css        ses styles
+readme/         le mode d'emploi en ligne (/readme), avec les easter eggs
 widget.html     version compacte à embarquer
 status.html     « qui est là », les présents par salon, avec leur statut
 app.js          réseau et audio : présence Firebase, salons, statut, positions, connexions PeerJS
@@ -82,7 +104,7 @@ Servir le dossier en HTTP (WebRTC et le micro exigent un contexte sécurisé, `l
 python3 -m http.server 8000
 ```
 
-Puis créer un projet Firebase (Realtime Database) et coller sa configuration dans `FIREBASE_CONFIG`, en haut de `app.js`. Les instructions détaillées sont en commentaire dans le fichier. Les règles de la base doivent autoriser la lecture et l'écriture de `/users`, `/rooms` et `/logs`.
+Puis créer un projet Firebase (Realtime Database) et coller sa configuration dans `FIREBASE_CONFIG`, en haut de `app.js`. Les instructions détaillées sont en commentaire dans le fichier. Les règles de la base doivent autoriser la lecture et l'écriture de `/users`, `/rooms`, `/logs` et `/chat`.
 
 Pour tester à plusieurs sur une même machine, il faut une identité par navigateur (l'identifiant est stocké dans `localStorage`) : par exemple `http://localhost:8000` dans un navigateur et `http://127.0.0.1:8000` dans un autre, ou une fenêtre de navigation privée.
 
@@ -93,6 +115,7 @@ Les tuiles viennent des packs **Roguelike Modern City** et **Roguelike Indoors**
 ```bash
 pip install pillow
 python3 tools/gen_characters.py
+python3 tools/gen_noel.py          # costumes de Noel (assets/noel/)
 python3 tools/build_assets.py      # telecharge les packs Kenney dans tools/.cache/
 python3 tools/make_map.py
 ```

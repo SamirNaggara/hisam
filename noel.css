@@ -1,0 +1,1165 @@
+/* ============================================================
+   HiSam — theme de Noel (actif quand <html class="noel">, voir noel.js)
+   ============================================================ */
+
+html.noel {
+  --bg: #0c1730;
+  --card: #fffaf1;
+  --text: #2b1d1a;
+  --text-soft: #7d6a5c;
+  --accent: #c8202f;
+  --accent-light: #fde2e2;
+  --pine: #1d6b43;
+  --pine-dark: #123f29;
+  --gold: #f2c14e;
+  --snow: #f7fbff;
+  --shadow: 0 2px 0 rgba(0, 0, 0, 0.08), 0 6px 18px rgba(4, 10, 30, 0.35);
+  --shadow-lg: 0 10px 30px rgba(4, 10, 30, 0.45);
+}
+
+html.noel body {
+  background: #0c1730;
+}
+
+/* ---- Le ciel, derriere tout ---- */
+
+.noel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 50% at 70% 0%, rgba(80, 110, 190, 0.35), transparent 70%),
+    linear-gradient(to bottom, #07112a 0%, #102454 55%, #1d3a72 100%);
+  transition: filter 2s;
+}
+
+html.noel-night .noel-backdrop {
+  filter: brightness(0.45) saturate(0.8);
+}
+
+html.noel-night #main-screen {
+  filter: brightness(0.75);
+  transition: filter 2s;
+}
+
+.noel-stars {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  border-radius: 50%;
+}
+
+.noel-stars.twinkle {
+  animation: twinkle 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes twinkle {
+  from { opacity: 0.15; }
+  to { opacity: 1; }
+}
+
+.noel-moon {
+  position: absolute;
+  top: 9vh;
+  right: 9vw;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 38%, #fffbe8 0%, #f3ecc8 60%, #d9cf9e 100%);
+  box-shadow: 0 0 40px 12px rgba(255, 246, 200, 0.25), 0 0 120px 40px rgba(180, 200, 255, 0.12);
+}
+
+.noel-moon::after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 30px;
+  width: 10px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(190, 178, 130, 0.45);
+  box-shadow: -14px 16px 0 -1px rgba(190, 178, 130, 0.35), 4px 26px 0 -3px rgba(190, 178, 130, 0.3);
+}
+
+.noel-aurora {
+  position: absolute;
+  top: -10vh;
+  left: -20vw;
+  width: 140vw;
+  height: 55vh;
+  background:
+    radial-gradient(ellipse 30% 40% at 30% 50%, rgba(60, 255, 170, 0.22), transparent 70%),
+    radial-gradient(ellipse 25% 35% at 60% 40%, rgba(80, 200, 255, 0.18), transparent 70%),
+    radial-gradient(ellipse 20% 30% at 80% 55%, rgba(160, 110, 255, 0.14), transparent 70%);
+  filter: blur(18px);
+  animation: aurora 26s ease-in-out infinite alternate;
+}
+
+@keyframes aurora {
+  0% { transform: translateX(0) skewX(-8deg); opacity: 0.7; }
+  50% { transform: translateX(6vw) skewX(6deg); opacity: 1; }
+  100% { transform: translateX(-4vw) skewX(-4deg); opacity: 0.6; }
+}
+
+.noel-village {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 230px;
+  background-repeat: repeat-x;
+  background-position: bottom center;
+  background-size: auto 100%;
+}
+
+/* La neige, les pieces en chocolat, le traineau : par-dessus, sans gener les clics */
+.noel-fx {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 45;
+  pointer-events: none;
+}
+
+html.noel-blizzard .noel-backdrop {
+  filter: brightness(1.25) blur(1px);
+}
+
+/* ---- Ecrans au-dessus du ciel ---- */
+
+html.noel #main-screen,
+html.noel #login-screen {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+/* ---- Login ---- */
+
+html.noel .login-card {
+  position: relative;
+  background: var(--card);
+  border: 3px solid #fff;
+  outline: 3px solid var(--accent);
+  box-shadow: var(--shadow-lg);
+}
+
+html.noel .login-card h1,
+html.noel header h1 {
+  font-family: 'Mountains of Christmas', 'Inter', serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+html.noel .login-card h1 {
+  font-size: 3rem;
+  color: var(--accent);
+  text-shadow: 0 2px 0 #fff, 0 3px 0 rgba(0, 0, 0, 0.12);
+}
+
+html.noel .login-card .subtitle::after {
+  content: " · edition de Noel";
+  color: var(--pine);
+  font-weight: 600;
+}
+
+html.noel .login-card button {
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 12px, #b11624 12px 24px);
+}
+
+/* Couche de neige sur les cartes (en plus de celle qui s'accumule) */
+html.noel .login-card::before,
+html.noel .room-card::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: -3px;
+  right: -3px;
+  height: 14px;
+  border-radius: 10px 10px 8px 8px;
+  background:
+    radial-gradient(circle at 8% 100%, var(--snow) 7px, transparent 8px),
+    radial-gradient(circle at 22% 90%, var(--snow) 9px, transparent 10px),
+    radial-gradient(circle at 41% 100%, var(--snow) 8px, transparent 9px),
+    radial-gradient(circle at 63% 95%, var(--snow) 10px, transparent 11px),
+    radial-gradient(circle at 84% 100%, var(--snow) 8px, transparent 9px),
+    linear-gradient(var(--snow), var(--snow)) bottom / 100% 6px no-repeat;
+  filter: drop-shadow(0 2px 0 rgba(150, 180, 220, 0.6));
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Stalactites de glace sous la neige */
+html.noel .room-card::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  right: 14px;
+  height: 9px;
+  background:
+    linear-gradient(to bottom, rgba(220, 238, 255, 0.95), rgba(220, 238, 255, 0)) 0 0 / 100% 100%;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 11px, #000 11px 13px, transparent 13px 29px);
+  mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 11px, #000 11px 13px, transparent 13px 29px);
+  clip-path: polygon(0 0, 100% 0, 100% 40%, 0 100%);
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.85;
+}
+
+/* ---- En-tete : velours vert, guirlande lumineuse ---- */
+
+html.noel header {
+  position: relative;
+  background: linear-gradient(to bottom, #17553a, var(--pine-dark));
+  border-bottom: 3px solid var(--gold);
+  color: #fff;
+  overflow: visible;
+  z-index: 30;
+}
+
+html.noel header h1 {
+  position: relative;
+  font-size: 1.85rem;
+  line-height: 1;
+  color: var(--gold);
+  text-shadow: 0 2px 0 #6b4a12;
+}
+
+/* Un bonnet sur le H */
+html.noel header h1::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: -9px;
+  width: 22px;
+  height: 14px;
+  background:
+    radial-gradient(circle at 100% 20%, #fff 3px, transparent 3.5px),
+    linear-gradient(#fff, #fff) bottom / 100% 4px no-repeat,
+    conic-gradient(from 200deg at 80% 10%, #d9293b 0 70deg, transparent 70deg);
+  transform: rotate(-14deg);
+  pointer-events: none;
+}
+
+html.noel .my-badge {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+html.noel #notif-btn {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #e8f2ea;
+}
+
+html.noel #notif-btn.granted {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.noel-garland {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -14px;
+  height: 18px;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 26px 9px at 23px 0, transparent 7px, #1b6c3b 7.5px, #2fa25a 9px, transparent 9.5px) 0 0 / 46px 18px repeat-x;
+}
+
+.noel-garland .bulb {
+  position: absolute;
+  top: 7px;
+  width: 7px;
+  height: 10px;
+  margin-left: -3px;
+  border-radius: 45% 45% 50% 50% / 40% 40% 60% 60%;
+  --c: #ff4d5e;
+  background: var(--c);
+  box-shadow: 0 0 8px 2px var(--c);
+  animation: bulb 2.4s steps(1) infinite;
+  animation-delay: calc(var(--i) * -0.37s);
+}
+
+.noel-garland .bulb::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 1px;
+  width: 5px;
+  height: 3px;
+  border-radius: 1px;
+  background: #6e6a5c;
+}
+
+.noel-garland .bulb:nth-child(5n + 1) { --c: #ff4d5e; }
+.noel-garland .bulb:nth-child(5n + 2) { --c: #ffd44d; }
+.noel-garland .bulb:nth-child(5n + 3) { --c: #4dd2ff; }
+.noel-garland .bulb:nth-child(5n + 4) { --c: #7dff7a; }
+.noel-garland .bulb:nth-child(5n + 5) { --c: #ff8cf0; }
+
+@keyframes bulb {
+  0%, 100% { opacity: 1; }
+  33% { opacity: 0.35; box-shadow: none; }
+  66% { opacity: 1; }
+}
+
+/* Le soir du reveillon, la guirlande s'emballe */
+html.noel-eve .noel-garland .bulb {
+  animation-duration: 0.8s;
+}
+
+/* ---- Statut ---- */
+
+html.noel .status-btn {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+/* ---- Bouton calendrier de l'Avent ---- */
+
+.advent-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border: 1.5px solid var(--gold);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--gold);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.advent-btn:hover {
+  background: rgba(242, 193, 78, 0.18);
+}
+
+.advent-btn.fresh {
+  animation: advent-call 2.6s ease-in-out infinite;
+}
+
+@keyframes advent-call {
+  0%, 80%, 100% { transform: rotate(0); }
+  84% { transform: rotate(-8deg); }
+  88% { transform: rotate(7deg); }
+  92% { transform: rotate(-4deg); }
+}
+
+/* ---- Hall ---- */
+
+html.noel .rooms-view {
+  padding-top: 2rem;
+  padding-bottom: 6rem;
+}
+
+html.noel .rooms-header h2 {
+  font-family: 'Mountains of Christmas', 'Inter', serif;
+  font-size: 1.8rem;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+html.noel .btn-create-room {
+  background: var(--pine);
+  border: 1.5px solid #2a8a59;
+}
+
+html.noel .rooms-list {
+  gap: 1.6rem;
+}
+
+html.noel .room-card {
+  border-left: none;
+  border: 2px solid #f3e6cf;
+}
+
+html.noel .room-card.room-active {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(242, 193, 78, 0.35), var(--shadow-lg);
+}
+
+html.noel .room-name {
+  font-size: 1.02rem;
+}
+
+html.noel .room-card.room-active .room-name::after {
+  content: " · tu es ici";
+  color: #b8860b;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+html.noel .btn-room-action.btn-join {
+  background: var(--pine);
+}
+
+html.noel .btn-room-action.btn-join:hover {
+  background: repeating-linear-gradient(-45deg, var(--pine) 0 10px, #2a8a59 10px 20px);
+  opacity: 1;
+}
+
+html.noel .btn-room-action.btn-leave {
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 10px, #fff 10px 13px, var(--accent) 13px 23px);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+html.noel .lobby-list {
+  color: #dbe7f7;
+}
+
+html.noel .room-member {
+  background: rgba(255, 250, 241, 0.95);
+}
+
+/* ---- La bande d'un salon : l'atelier ---- */
+
+html.noel .room-scene,
+html.noel .room-scene.mine {
+  height: 128px;
+  overflow: visible;
+  background: #5a3a22;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25);
+}
+
+html.noel .room-scene.opening {
+  animation: noel-scene-open 0.4s ease-out;
+}
+
+@keyframes noel-scene-open {
+  from { height: 0; opacity: 0; }
+  to { height: 128px; opacity: 1; }
+}
+
+html.noel .room-scene.mine {
+  box-shadow: inset 0 0 0 2px var(--gold), 0 0 18px rgba(255, 190, 90, 0.35);
+}
+
+.scene-decor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  pointer-events: none;
+}
+
+html.noel .scene-char {
+  bottom: 6px;
+  z-index: 1;
+}
+
+html.noel .scene-char.me {
+  z-index: 3;
+  cursor: pointer;
+}
+
+html.noel .scene-sprite {
+  width: 64px;
+  height: 60px;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.25));
+}
+
+html.noel .scene-name {
+  background: rgba(43, 29, 26, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+html.noel .scene-char.me .scene-name {
+  background: var(--accent);
+  border-color: #ffb3b9;
+}
+
+html.noel .scene-char.busy .scene-name {
+  background: #b45309;
+}
+
+html.noel .scene-char.speaking .scene-name {
+  box-shadow: 0 0 0 3px rgba(242, 193, 78, 0.7), 0 0 12px rgba(242, 193, 78, 0.6);
+}
+
+html.noel .scene-wizz {
+  border-color: var(--gold);
+  background: #fffaf1;
+  color: var(--accent);
+}
+
+/* ---- Boule de neige ---- */
+
+.snowball {
+  position: fixed;
+  z-index: 50;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, #fff 0 30%, #eef5ff 45%, #c4d6ee 80%, #a8bedc 100%);
+  box-shadow: 0 0 0 1px rgba(120, 150, 190, 0.5), 0 2px 4px rgba(0, 0, 0, 0.3);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.snow-splash {
+  position: absolute;
+  z-index: 4;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.snow-splash span {
+  position: absolute;
+  left: calc(var(--sz) / -2);
+  top: calc(var(--sz) / -2);
+  width: var(--sz);
+  height: var(--sz);
+  border-radius: 40%;
+  background: #fff;
+  box-shadow: 0 1px 0 #b9cbe3;
+  animation: snow-chunk 0.7s cubic-bezier(.2, .7, .4, 1) forwards;
+}
+
+@keyframes snow-chunk {
+  from { transform: translate(0, 0); opacity: 1; }
+  to { transform: translate(var(--dx), var(--dy)) rotate(90deg); opacity: 0; }
+}
+
+.snow-word {
+  position: absolute;
+  left: 0;
+  bottom: 14px;
+  transform: translateX(-50%);
+  font-family: 'Mountains of Christmas', 'Inter', serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  -webkit-text-stroke: 1px #3a5a8a;
+  text-shadow: 0 2px 0 #3a5a8a;
+  animation: snow-word 0.85s ease-out forwards;
+}
+
+.snow-splash.blocked .snow-word { color: var(--gold); -webkit-text-stroke-color: #6b4a12; text-shadow: 0 2px 0 #6b4a12; }
+.snow-splash.dodged .snow-word { color: #b9f5c9; }
+
+@keyframes snow-word {
+  0% { transform: translate(-50%, 6px) scale(0.6); opacity: 0; }
+  25% { transform: translate(-50%, -4px) scale(1.15); opacity: 1; }
+  100% { transform: translate(-50%, -18px) scale(1); opacity: 0; }
+}
+
+.snow-pile {
+  position: absolute;
+  bottom: 4px;
+  z-index: 0;
+  width: 22px;
+  height: 7px;
+  margin-left: -11px;
+  border-radius: 50% 50% 3px 3px / 100% 100% 3px 3px;
+  background: linear-gradient(#fff, #dce8f7);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  transition: transform 2s, opacity 2s;
+}
+
+.snow-pile.melt {
+  transform: scaleY(0.2);
+  opacity: 0;
+}
+
+/* Touche : tout blanc, un tas de neige sur la tete, il grelotte */
+.scene-char.snowed .scene-sprite {
+  filter: brightness(1.35) saturate(0.25) drop-shadow(0 0 3px #fff);
+  animation: shiver 0.12s linear 12;
+}
+
+@keyframes shiver {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(1.5px); }
+}
+
+.snow-cap {
+  position: absolute;
+  left: 50%;
+  bottom: 52px;
+  width: 30px;
+  height: 11px;
+  margin-left: -15px;
+  border-radius: 50% 50% 40% 40% / 90% 90% 30% 30%;
+  background: linear-gradient(#fff, #e3edf9);
+  box-shadow: 0 1px 0 #9fb6d4;
+  pointer-events: none;
+  animation: cap-land 0.25s ease-out;
+  z-index: 2;
+}
+
+.snow-cap.slide {
+  transition: transform 0.45s ease-in, opacity 0.45s;
+  transform: translate(14px, 26px) rotate(40deg);
+  opacity: 0;
+}
+
+@keyframes cap-land {
+  from { transform: translateY(-14px) scaleX(0.6); }
+}
+
+.scene-char.yum .scene-sprite {
+  animation: yum 1.2s ease-out;
+}
+
+@keyframes yum {
+  20% { transform: scale(1.18); }
+  40% { transform: scale(1.1); }
+  60% { transform: scale(1.16); }
+}
+
+/* Une boule arrive sur moi : je le vois, j'ai le temps de reagir */
+.scene-char.incoming::before {
+  content: "!";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffd44d;
+  color: #7a2a00;
+  font-weight: 800;
+  font-size: 0.8rem;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #7a2a00;
+  animation: incoming 0.25s ease-in-out infinite alternate;
+  z-index: 5;
+}
+
+@keyframes incoming {
+  to { transform: translateX(-50%) scale(1.25); }
+}
+
+/* Proteger (fleche du bas) : il s'accroupit derriere un mur de neige */
+.scene-char .snow-wall {
+  display: none;
+}
+
+.scene-char.guarding .snow-wall {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 54px;
+  height: 30px;
+  margin-left: -27px;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 0 17px, rgba(150, 175, 210, 0.9) 17px 18px, transparent 18px 35px, rgba(150, 175, 210, 0.9) 35px 36px, transparent 36px) 0 0 / 100% 10px no-repeat,
+    linear-gradient(90deg, transparent 0 8px, rgba(150, 175, 210, 0.9) 8px 9px, transparent 9px 26px, rgba(150, 175, 210, 0.9) 26px 27px, transparent 27px 44px, rgba(150, 175, 210, 0.9) 44px 45px, transparent 45px) 0 10px / 100% 10px no-repeat,
+    linear-gradient(transparent 9px, rgba(150, 175, 210, 0.9) 9px 10px, transparent 10px 19px, rgba(150, 175, 210, 0.9) 19px 20px, transparent 20px),
+    linear-gradient(#ffffff, #dfe9f7);
+  border-radius: 6px 6px 2px 2px;
+  box-shadow: 0 0 0 2px #22305a, 0 3px 0 rgba(0, 0, 0, 0.25);
+  animation: wall-up 0.15s ease-out;
+}
+
+@keyframes wall-up {
+  from { transform: scaleY(0.2); transform-origin: bottom; }
+}
+
+.scene-char.guarding .scene-sprite {
+  transform: translateY(8px);
+  transition: transform 0.1s;
+}
+
+/* Bulles (hohoho...) et astuce */
+.noel-bubble,
+.noel-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  padding: 0.25rem 0.55rem;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--accent);
+  font-family: 'Mountains of Christmas', 'Inter', serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px var(--accent), 0 4px 10px rgba(0, 0, 0, 0.25);
+  animation: bubble-in 0.25s cubic-bezier(.3, 1.6, .5, 1);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.noel-bubble::after,
+.noel-hint::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--accent);
+  border-bottom: 0;
+}
+
+.noel-hint {
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 0.7rem;
+  color: var(--pine);
+  box-shadow: 0 0 0 2px var(--pine), 0 4px 10px rgba(0, 0, 0, 0.25);
+  animation: bubble-in 0.3s cubic-bezier(.3, 1.6, .5, 1), hint-bob 1.4s ease-in-out 0.3s infinite;
+}
+
+.noel-hint::after {
+  border-top-color: var(--pine);
+}
+
+@keyframes bubble-in {
+  from { transform: translateX(-50%) scale(0.3); opacity: 0; }
+}
+
+@keyframes hint-bob {
+  50% { transform: translateX(-50%) translateY(-3px); }
+}
+
+/* Sous le gui */
+.noel-heart {
+  position: absolute;
+  bottom: 70px;
+  z-index: 6;
+  color: #ff5470;
+  font-size: 14px;
+  text-shadow: 0 0 6px rgba(255, 84, 112, 0.7);
+  pointer-events: none;
+  opacity: 0;
+  animation: heart-up 2s ease-out forwards;
+}
+
+@keyframes heart-up {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(var(--drift), -50px) scale(1.1); opacity: 0; }
+}
+
+/* ---- Popovers : calendrier de l'Avent, garde-robe ---- */
+
+.noel-pop {
+  position: fixed;
+  z-index: 60;
+  padding: 0.85rem;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 6px #fff, var(--shadow-lg);
+  animation: pop-in 0.18s ease-out;
+}
+
+@keyframes pop-in {
+  from { transform: translateY(6px) scale(0.97); opacity: 0; }
+}
+
+.noel-pop-title {
+  font-family: 'Mountains of Christmas', 'Inter', serif;
+  font-weight: 700;
+  font-size: 1.3rem;
+  color: var(--accent);
+  margin-bottom: 0.6rem;
+  text-align: center;
+}
+
+.noel-pop-foot {
+  margin-top: 0.6rem;
+  text-align: center;
+}
+
+.noel-link {
+  border: none;
+  background: none;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 0.72rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.noel-advent {
+  width: min(380px, calc(100vw - 32px));
+}
+
+.advent-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  perspective: 600px;
+}
+
+.advent-door {
+  position: relative;
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  background: #3d1d14;
+  padding: 0;
+}
+
+.advent-door .advent-num {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-family: 'Mountains of Christmas', 'Inter', serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: #fff;
+  background:
+    radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.25) 0 2px, transparent 3px),
+    var(--door, #c8202f);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25), inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+  transform-origin: left center;
+  transition: transform 0.5s cubic-bezier(.3, .9, .4, 1);
+  backface-visibility: hidden;
+}
+
+.advent-door[style*="--hue: 1"] { --door: #1d6b43; }
+.advent-door[style*="--hue: 2"] { --door: #b8860b; }
+
+.advent-door::before {
+  content: "\2605";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold);
+  font-size: 1rem;
+}
+
+.advent-door.open .advent-num {
+  transform: rotateY(-105deg);
+}
+
+.advent-door.locked {
+  cursor: not-allowed;
+}
+
+.advent-door.locked .advent-num {
+  filter: saturate(0.6) brightness(0.85);
+}
+
+.advent-door.today .advent-num {
+  box-shadow: inset 0 0 0 2px var(--gold), 0 0 12px var(--gold);
+  animation: door-glow 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes door-glow {
+  to { box-shadow: inset 0 0 0 2px #fff, 0 0 18px var(--gold); }
+}
+
+.advent-door.nope {
+  animation: wizz-soft 0.35s ease-in-out;
+}
+
+.advent-reveal {
+  margin-top: 0.75rem;
+  min-height: 3.2em;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  background: #fff3d6;
+  border: 1px dashed #e0b85a;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.advent-reveal.pop {
+  animation: pop-in 0.25s ease-out;
+}
+
+.noel-wardrobe {
+  width: min(330px, calc(100vw - 32px));
+}
+
+.wardrobe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 6px;
+}
+
+.wardrobe-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 62px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: #f3ead9;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-soft);
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.wardrobe-item canvas {
+  width: 48px;
+  height: 56px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.wardrobe-item:hover {
+  background: #fde2e2;
+  transform: translateY(-2px);
+}
+
+.wardrobe-item.selected {
+  border-color: var(--accent);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(200, 32, 47, 0.15);
+}
+
+.wardrobe-label {
+  margin-top: 0.6rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-soft);
+  min-height: 1.2em;
+}
+
+/* ---- Cadeau tombe du traineau, message ---- */
+
+.noel-gift {
+  position: fixed;
+  z-index: 55;
+  width: 30px;
+  height: 28px;
+  margin-left: -15px;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  background:
+    linear-gradient(90deg, transparent 12px, var(--gold) 12px 18px, transparent 18px),
+    linear-gradient(transparent 6px, #b11624 6px 9px, transparent 9px),
+    linear-gradient(#d9293b, #a51f2f);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px #3a0d12, 0 4px 8px rgba(0, 0, 0, 0.4);
+  animation: gift-wiggle 1.4s ease-in-out 1.5s infinite;
+}
+
+.noel-gift::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: -8px;
+  width: 16px;
+  height: 9px;
+  background:
+    radial-gradient(ellipse at 25% 70%, var(--gold) 4px, transparent 5px),
+    radial-gradient(ellipse at 75% 70%, var(--gold) 4px, transparent 5px);
+}
+
+@keyframes gift-wiggle {
+  0%, 70%, 100% { transform: rotate(0); }
+  78% { transform: rotate(-10deg); }
+  86% { transform: rotate(8deg); }
+}
+
+.noel-toast {
+  position: fixed;
+  left: 50%;
+  top: 84px;
+  z-index: 70;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 0.65rem 1rem;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 0 0 3px var(--pine), 0 0 0 6px #fff, var(--shadow-lg);
+  transform: translate(-50%, -20px);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.3s cubic-bezier(.3, 1.4, .5, 1), opacity 0.3s;
+}
+
+.noel-toast.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+/* ---- Barre du bas ---- */
+
+html.noel .active-bar {
+  position: relative;
+  background: linear-gradient(#17553a, var(--pine-dark));
+  border-top: 3px solid var(--gold);
+  color: #fff;
+}
+
+html.noel .active-bar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -9px;
+  height: 8px;
+  background:
+    radial-gradient(circle at 10px 8px, var(--snow) 7px, transparent 7.5px) 0 0 / 34px 8px repeat-x;
+  pointer-events: none;
+}
+
+html.noel .group-status {
+  color: #cfe3d6;
+}
+
+html.noel .group-status.active {
+  color: var(--gold);
+}
+
+html.noel .btn-mute {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+html.noel .audio-indicator {
+  color: #e8f2ea;
+}
+
+@media (max-width: 640px) {
+  html.noel header h1 { font-size: 1.5rem; }
+  .advent-btn .advent-label { display: none; }
+  .noel-moon { width: 44px; height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noel-aurora, .noel-stars.twinkle, .noel-garland .bulb, .advent-btn.fresh,
+  .scene-char.snowed .scene-sprite, .noel-hint, .noel-gift { animation: none; }
+}
+
+/* ---- Bulle d'un message du chat, au-dessus de la tete ---- */
+
+.noel-bubble.chat {
+  max-width: 220px;
+  width: max-content;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--text);
+  text-align: center;
+}
+
+/* ---- Lien d'aide, chat ---- */
+
+html.noel .help-btn {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+html.noel .chat-badge {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--gold);
+  animation: badge-bob 1.6s ease-in-out infinite;
+}
+
+@keyframes badge-bob {
+  50% { transform: translateY(-2px) rotate(-6deg); }
+}
+
+html.noel .chat-panel {
+  bottom: 18px;
+  overflow: visible;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 3px var(--accent), var(--shadow-lg);
+}
+
+/* Neige sur le panneau, comme sur les salons */
+html.noel .chat-panel::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: -6px;
+  right: -6px;
+  height: 14px;
+  border-radius: 10px 10px 8px 8px;
+  background:
+    radial-gradient(circle at 10% 100%, var(--snow) 7px, transparent 8px),
+    radial-gradient(circle at 30% 90%, var(--snow) 9px, transparent 10px),
+    radial-gradient(circle at 55% 100%, var(--snow) 8px, transparent 9px),
+    radial-gradient(circle at 80% 95%, var(--snow) 10px, transparent 11px),
+    linear-gradient(var(--snow), var(--snow)) bottom / 100% 6px no-repeat;
+  filter: drop-shadow(0 2px 0 rgba(150, 180, 220, 0.6));
+  pointer-events: none;
+  z-index: 2;
+}
+
+html.noel .chat-head {
+  border-radius: 11px 11px 0 0;
+  background: linear-gradient(#17553a, var(--pine-dark));
+  border-bottom: 2px solid var(--gold);
+  color: #fff;
+}
+
+html.noel .chat-title {
+  font-family: 'Mountains of Christmas', 'Inter', serif;
+  font-size: 1.35rem;
+  line-height: 1;
+  color: var(--gold);
+}
+
+html.noel .chat-close {
+  color: #fff;
+}
+
+html.noel .chat-close:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+html.noel .chat-list {
+  background:
+    radial-gradient(circle at 20% 30%, rgba(200, 32, 47, 0.04) 0 2px, transparent 3px) 0 0 / 38px 38px,
+    var(--card);
+}
+
+html.noel .chat-text {
+  background: #f3ead9;
+}
+
+html.noel .chat-msg.mine .chat-text {
+  background: var(--accent);
+}
+
+html.noel .chat-form {
+  border-top: 1px dashed #e0c9a0;
+  border-radius: 0 0 11px 11px;
+  background: var(--card);
+}
+
+html.noel .chat-send {
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 6px, #b11624 6px 12px);
+}

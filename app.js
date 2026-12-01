@@ -8,7 +8,7 @@
 // 2. Cree un projet (nom: "hisam" par ex, desactive Google Analytics)
 // 3. Dans le projet > "Build" > "Realtime Database" > "Create Database"
 //    - Region: europe-west1
-//    - Regles : /users, /rooms et /logs en lecture/ecriture
+//    - Regles : /users, /rooms, /logs et /chat en lecture/ecriture
 // 4. Dans "Project settings" (engrenage) > "General" > scroll down
 //    - Clique "Add app" > Web (</>)
 //    - Nom: "hisam"
@@ -22,6 +22,7 @@
 //                      status = "available" | "busy"
 //   /logs/{pushId}   → { type, user, ts, date }   (date = ts en clair, heure locale)
 //   /rooms/{roomId}  → { name, createdAt, createdBy, createdById }
+//   /chat/{AAAA-MM-JJ}/{pushId} → { id, name, text, ts }   (seulement le jour en cours)
 //                      (les anciens salons ont aussi un passwordHash, ignore)
 //
 // Les salons restent dans /rooms quand tout le monde est parti ; on peut les
@@ -67,6 +68,7 @@ if (!myId) {
 
 let myName = localStorage.getItem("hisam-name") || "";
 let myAvatar = null;
+let myCostume = null;     // costume de Noel (noel.js), null hors theme
 let peer = null;
 // Serveurs ICE partages par tous les appels : PeerJS relit cet objet a chaque
 // RTCPeerConnection, on peut donc remplacer les identifiants TURN en place.
@@ -87,7 +89,7 @@ let micProcessing = null; // chaine de nettoyage { stream, destroy }
 let isMuted = true;       // on arrive micro coupe ; le flux envoye est alors silentStream()
 let silentAudioStream = null; // piste muette envoyee aux pairs tant que le micro est coupe
 let connections = {}; // peerId → MediaConnection
-const APP_VERSION = "salons-11";
+const APP_VERSION = "salons-12";
 const PEER_MAX_RECONNECT = 8;
 const RESYNC_INTERVAL_MS = 5000;
 let resyncTimer = null;
@@ -268,6 +270,17 @@ function startApp() {
     scenes.forEach((scene) => scene.chars.forEach((c) => { c.drawn = ""; }));
     updateScenes();
   }).catch((err) => console.warn("[HiSam] Personnages indisponibles :", err));
+  // Theme de Noel : costumes (plus grands), sons de clochettes
+  if (Noel.active) {
+    myCostume = Noel.myCostume(myId);
+    Noel.setAudioContext(getOrCreateAudioContext);
+    Noel.loadCostumes().then(() => {
+      myCostume = Noel.myCostume(myId);
+      db.ref(`users/${myId}/costume`).set(myCostume);
+      scenes.forEach((scene) => scene.chars.forEach((c, id) => { refreshCharacterLabel(c, id); c.drawn = ""; }));
+      updateScenes();
+    });
+  }
   drawFavicon(false);
   // On entre dans le hall des que PeerJS est pret (voir setupPeer), ou apres
   // un delai si le serveur de signalisation ne repond pas (sans audio).
@@ -322,6 +335,7 @@ function presenceFields() {
     ts: firebase.database.ServerValue.TIMESTAMP,
   };
   if (myRoom) fields.room = myRoom;
+  if (myCostume) fields.costume = myCostume;
   if (myRoom && myX !== null) fields.roomX = Math.round(myX * 10) / 10;
   return fields;
 }
@@ -462,10 +476,19 @@ function listenToUsers() {
       if (id !== myId && ts) jumpCharacter(id);
     });
 
+    // Une bulle ("hohoho" tape au clavier) : on la voit au-dessus de sa tete
+    Object.entries(users).forEach(([id, u]) => {
+      const ts = (u.emote && u.emote.ts) || 0;
+      if (!(id in emoteSeen)) { emoteSeen[id] = ts; return; }
+      if (ts === emoteSeen[id]) return;
+      emoteSeen[id] = ts;
+      if (id !== myId && ts) showEmote(id, u.emote.text);
+    });
+
     // Les places dans les salons changent jusqu'a 8 fois par seconde par
     // personne : on ne refait le travail de presence que s'il a vraiment change.
     const signature = Object.entries(users)
-      .map(([id, u]) => `${id}:${u.name}:${u.online}:${u.muted}:${u.avatar}:${u.status}:${u.room?.id}`)
+      .map(([id, u]) => `${id}:${u.name}:${u.online}:${u.muted}:${u.avatar}:${u.costume}:${u.status}:${u.room?.id}`)
       .sort().join("|");
     const presenceChanged = signature !== lastPresenceSignature;
     lastPresenceSignature = signature;
@@ -788,6 +811,10 @@ async function enterApp() {
   }
 
   updateRoomUi();
+  // Le chat demarre ici et pas dans startApp : startApp tourne pendant le
+  // chargement du script, avant que les variables du chat existent.
+  listenToChat();
+  if (!chatTimer) chatTimer = setInterval(listenToChat, 30 * 1000); // minuit : on passe au jour suivant
   const room = roomFromHash() || loadLastRoom();
   if (room) joinRoom(room);
   console.log("[HiSam] Dans le hall des salons");
@@ -869,9 +896,20 @@ function listRooms() {
     if (!rid) { lobby.push(id); return; }
     add(roomById(rid, u.room.name)).members.push(id);
   });
-  const rank = (r) => (myRoom && r.id === myRoom.id ? 0 : 1);
-  const list = [...rooms.values()].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const list = [...rooms.values()].sort((a, b) =>
+    roomRank(a.name) - roomRank(b.name) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   return { rooms: list, lobby };
+}
+
+// Tout le monde voit les salons dans le meme ordre, le sien n'est pas remonte
+// en tete : une bombe lancee seul tombe dans le salon du dessous, il faut que
+// ce soit le meme pour tous. D'abord ceux-la (le nom, ou un mot du nom), puis
+// les autres par ordre alphabetique.
+const ROOM_ORDER = ["samsam", "mel", "yael"];
+function roomRank(name) {
+  const words = String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/);
+  const i = ROOM_ORDER.findIndex((k) => words.includes(k));
+  return i < 0 ? ROOM_ORDER.length : i;
 }
 
 function nameOf(id) {
@@ -974,7 +1012,7 @@ function renderRooms() {
   if (renamingId && roomsList.contains(document.activeElement)) return;
   const { rooms, lobby } = listRooms();
   roomsList.innerHTML = "";
-  rooms.forEach((room) => {
+  rooms.forEach((room, rank) => {
     const mine = !!myRoom && myRoom.id === room.id;
     const n = room.members.length;
     const card = document.createElement("div");
@@ -1012,7 +1050,7 @@ function renderRooms() {
     }
     const count = document.createElement("span");
     count.className = "room-count";
-    count.textContent = n === 0 ? "Vide" : `${n} personne${n > 1 ? "s" : ""}`;
+    count.textContent = n === 0 ? (Noel.active ? "Vide · le feu crepite" : "Vide") : `${n} personne${n > 1 ? "s" : ""}`;
     info.appendChild(count);
     head.appendChild(info);
 
@@ -1050,7 +1088,7 @@ function renderRooms() {
 
     // Quelqu'un dedans : une scene s'ouvre sous le nom, avec les personnages
     // (prenom, statut, micro coupe et wizz sont sur eux)
-    if (n) card.appendChild(sceneFor(room.id, room.members));
+    if (n) card.appendChild(sceneFor(room.id, room.members, rank));
     roomsList.appendChild(card);
   });
   dropUnusedScenes(rooms);
@@ -1059,7 +1097,7 @@ function renderRooms() {
   if (lobby.length) {
     const title = document.createElement("span");
     title.className = "lobby-title";
-    title.textContent = "En ligne, hors salon :";
+    title.textContent = Noel.active ? "Dehors, dans la neige :" : "En ligne, hors salon :";
     lobbyList.appendChild(title);
     lobby.forEach((id) => lobbyList.appendChild(personChip(id)));
   }
@@ -1251,6 +1289,163 @@ function shakeScreen(strong) {
   mainScreen.addEventListener("animationend", done);
 }
 
+// ---- Chat du jour ----
+// /chat/{AAAA-MM-JJ}/{pushId}. On n'ecoute que le jour en cours (heure de
+// Paris, la meme pour tout le monde) : a minuit on passe au jour suivant et
+// les jours d'avant sont effaces. Le panneau est ferme par defaut ; un
+// message tout frais s'affiche aussi en bulle au-dessus de la tete de celui
+// qui l'ecrit, dans n'importe quel salon.
+const CHAT_MAX = 300;
+const CHAT_KEEP = 300;         // messages affiches au plus
+const chatPanel = document.getElementById("chat-panel");
+const chatList = document.getElementById("chat-list");
+const chatForm = document.getElementById("chat-form");
+const chatInput = document.getElementById("chat-input");
+const chatBtn = document.getElementById("chat-btn");
+const chatBadge = document.getElementById("chat-badge");
+let chatDay = null;
+let chatRef = null;
+let chatMessages = [];
+let chatSeen = new Set();
+let chatLoaded = false;
+let chatOpen = false;
+let chatUnread = 0;
+let chatTimer = null;
+
+function dayKey(d = new Date()) {
+  return new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(d); // AAAA-MM-JJ
+}
+
+function listenToChat() {
+  const day = dayKey();
+  if (day === chatDay) return;
+  if (chatRef) chatRef.off();
+  chatDay = day;
+  chatMessages = [];
+  chatSeen = new Set();
+  chatLoaded = false;
+  chatUnread = 0;
+  updateChatBadge();
+  renderChat();
+  chatRef = db.ref(`chat/${day}`);
+  chatRef.on("value", (snap) => {
+    const all = Object.entries(snap.val() || {})
+      .filter(([, m]) => m && typeof m.text === "string")
+      .map(([key, m]) => ({ key, ...m }));
+    const fresh = all.filter((m) => !chatSeen.has(m.key));
+    fresh.forEach((m) => chatSeen.add(m.key));
+    chatMessages = all.sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-CHAT_KEEP);
+    // Au premier chargement, l'historique ; ensuite seulement le neuf fait une bulle
+    if (chatLoaded) fresh.sort((a, b) => (a.ts || 0) - (b.ts || 0)).forEach(onChatMessage);
+    chatLoaded = true;
+    renderChat();
+  }, (err) => console.error("[HiSam] Lecture du chat refusee :", err));
+  // Les jours d'avant ne servent plus a rien
+  db.ref("chat").once("value").then((snap) => {
+    Object.keys(snap.val() || {}).forEach((d) => { if (d < day) db.ref(`chat/${d}`).remove(); });
+  }).catch(() => {});
+}
+
+function onChatMessage(m) {
+  if (m.id !== myId) {
+    if (!chatOpen) { chatUnread++; updateChatBadge(); }
+    playSound(Noel.active ? "chat" : "online");
+  }
+  scenes.forEach((scene) => {
+    const c = scene.chars.get(m.id);
+    if (c) Noel.bubble(c.el, m.text, true);
+  });
+}
+
+function chatColor(id) {
+  return `hsl(${World.fnv1a(String(id)) % 360} 55% 38%)`;
+}
+
+function renderChat() {
+  if (!chatOpen) return;
+  const atBottom = chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight < 40;
+  chatList.innerHTML = "";
+  if (!chatMessages.length) {
+    const empty = document.createElement("p");
+    empty.className = "chat-empty";
+    empty.textContent = "Personne n'a encore rien dit aujourd'hui. Lance-toi !";
+    chatList.appendChild(empty);
+    return;
+  }
+  let prev = null;
+  chatMessages.forEach((m) => {
+    const mine = m.id === myId;
+    const row = document.createElement("div");
+    row.className = "chat-msg" + (mine ? " mine" : "");
+    // Plusieurs messages d'affilee de la meme personne : un seul en-tete
+    if (!prev || prev.id !== m.id || (m.ts || 0) - (prev.ts || 0) > 5 * 60 * 1000) {
+      const meta = document.createElement("div");
+      meta.className = "chat-meta";
+      const who = document.createElement("span");
+      who.className = "chat-name";
+      who.textContent = mine ? "Toi" : m.name || "?";
+      if (!mine) who.style.color = chatColor(m.id);
+      const when = document.createElement("span");
+      when.className = "chat-time";
+      when.textContent = m.ts ? new Date(m.ts).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
+      meta.append(who, when);
+      row.appendChild(meta);
+    }
+    const text = document.createElement("div");
+    text.className = "chat-text";
+    text.textContent = m.text;
+    row.appendChild(text);
+    chatList.appendChild(row);
+    prev = m;
+  });
+  if (atBottom || prev.id === myId) chatList.scrollTop = chatList.scrollHeight;
+}
+
+function updateChatBadge() {
+  chatBadge.style.display = chatUnread ? "" : "none";
+  chatBadge.textContent = chatUnread > 9 ? "9+" : String(chatUnread);
+  chatBtn.title = chatOpen ? "Fermer le chat (C)" : chatUnread ? `${chatUnread} nouveau(x) message(s) (C)` : "Ouvrir le chat (C)";
+}
+
+function setChatOpen(open) {
+  chatOpen = open;
+  chatPanel.style.display = open ? "" : "none";
+  chatBtn.classList.toggle("active", open);
+  if (open) {
+    chatUnread = 0;
+    renderChat();
+    chatList.scrollTop = chatList.scrollHeight;
+    chatInput.focus();
+  } else if (document.activeElement === chatInput) {
+    chatInput.blur();
+  }
+  updateChatBadge();
+}
+
+chatBtn.addEventListener("click", () => setChatOpen(!chatOpen));
+document.getElementById("chat-close").addEventListener("click", () => setChatOpen(false));
+chatInput.addEventListener("keydown", (e) => { if (e.key === "Escape") setChatOpen(false); });
+// C (hors d'un champ) ouvre ou ferme le chat
+document.addEventListener("keydown", (e) => {
+  if (!appEntered || typingInField(e) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.key !== "c" && e.key !== "C") return;
+  e.preventDefault(); // la lettre ne doit pas finir dans le champ qui prend le focus
+  setChatOpen(!chatOpen);
+});
+
+chatForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = chatInput.value.trim().slice(0, CHAT_MAX);
+  if (!text) return;
+  chatInput.value = "";
+  listenToChat(); // juste apres minuit : le message part dans le bon jour
+  db.ref(`chat/${chatDay}`).push({ id: myId, name: myName, text, ts: firebase.database.ServerValue.TIMESTAMP })
+    .catch((err) => {
+      console.error("[HiSam] Message refuse :", err);
+      setWarning(netWarningEl, "Impossible d'envoyer le message (regles Firebase sur /chat ?)");
+    });
+});
+
 // ---- Scene des salons : un personnage par personne ----
 // Des qu'il y a quelqu'un dans un salon, une bande s'ouvre sous son nom avec
 // un personnage par membre. On ne bouge qu'a l'horizontale (fleches, ou clic
@@ -1312,6 +1507,7 @@ function enterScene() {
 }
 
 function leaveScene() {
+  setGuard(false);
   myX = null;
   stopWalking();
   clearTimeout(xWriteTimer);
@@ -1388,7 +1584,7 @@ function walkFrame(now) {
 }
 
 function startWalking() {
-  if (walkRaf || leap || !myRoom || myX === null) return;
+  if (walkRaf || leap || guardOn || !myRoom || myX === null) return;
   walkLast = 0;
   walkRaf = requestAnimationFrame(walkFrame);
 }
@@ -1409,7 +1605,16 @@ function typingInField(e) {
 }
 
 document.addEventListener("keydown", (e) => {
+  if (Noel.active && !typingInField(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const text = Noel.onKey(e);
+    if (text) sendEmote(text);
+  }
   if (!myRoom || myX === null || typingInField(e)) return;
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    if (!e.repeat) { stopWalking(); setGuard(true); }
+    return;
+  }
   if (e.key === "k" || e.key === "K") {
     if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) throwBomb();
     return;
@@ -1429,12 +1634,13 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("keyup", (e) => {
   if (e.key === "ArrowLeft") keysHeld.left = false;
   if (e.key === "ArrowRight") keysHeld.right = false;
+  if (e.key === "ArrowDown") setGuard(false);
 });
-window.addEventListener("blur", () => { keysHeld.left = keysHeld.right = false; });
+window.addEventListener("blur", () => { keysHeld.left = keysHeld.right = false; setGuard(false); });
 
 // La bande d'un salon : gardee d'un rendu a l'autre (renderRooms refait les
 // cartes, la bande est juste deplacee) pour que les personnages glissent.
-function sceneFor(roomId, members) {
+function sceneFor(roomId, members, rank) {
   let scene = scenes.get(roomId);
   if (!scene) {
     const el = document.createElement("div");
@@ -1461,9 +1667,12 @@ function sceneFor(roomId, members) {
       c = makeCharacter(id);
       scene.chars.set(id, c);
       scene.el.appendChild(c.el);
+      if (Noel.active && id === myId) setTimeout(() => Noel.hintWardrobe(c.el), 1500);
     }
     refreshCharacterLabel(c, id);
   });
+  // Noel : l'atelier (cheminee avec une chaussette par personne, sapin...)
+  if (Noel.active) Noel.decorateScene(scene, roomId, rank || 0, members.map(nameOf));
   updateScene(scene);
   ensureSceneTimer();
   return scene.el;
@@ -1484,11 +1693,14 @@ function makeCharacter(id) {
   el.appendChild(label);
   const canvas = document.createElement("canvas");
   canvas.className = "scene-sprite";
-  const meta = World.characterMeta();
+  const meta = charMeta();
   canvas.width = meta.frameW + 2 * SPRITE_PAD_X;  // de la place pour le bureau
   canvas.height = meta.frameH + SPRITE_PAD_Y;
   el.appendChild(canvas);
-  const c = { id, el, label, canvas, x: null, dir: 0, movingUntil: 0, drawn: "" };
+  const wall = document.createElement("span");    // fleche du bas : il se protege
+  wall.className = "snow-wall";
+  el.appendChild(wall);
+  const c = { id, el, label, canvas, x: null, dir: 0, movingUntil: 0, drawn: "", costume: -1 };
   if (id !== myId) {
     const wizz = document.createElement("button");
     wizz.type = "button";
@@ -1515,6 +1727,11 @@ function refreshCharacterLabel(c, id) {
     c.label.appendChild(mic);
   }
   c.variant = Number.isInteger(u.avatar) ? u.avatar : World.avatarFor(id);
+  if (Noel.active) {
+    c.costumeKey = Noel.costumeKeyFor(id, me ? myCostume : u.costume);
+    c.costume = Noel.costumeIndex(c.costumeKey);
+  }
+  if (me) c.el.title = Noel.active ? "Clique sur toi pour changer de costume" : "";
   if (c.wizz) {
     c.wizz.disabled = !canWizz(id);
     c.wizz.title = isBusyUser(u) ? "Occupe(e) : pas de wizz" : "Lui envoyer un wizz";
@@ -1540,6 +1757,7 @@ function updateScene(scene) {
       c.dir = myWalking ? myDir : 0;
       c.movingUntil = myWalking ? now + REMOTE_MOVE_MS : 0;
     }
+    c.el.classList.toggle("guarding", isGuarding(id));
     drawCharacterFrame(c, now);
   });
 }
@@ -1547,7 +1765,7 @@ function updateScene(scene) {
 // Marche : le cycle de world.js. A l'arret : assis a un bureau, face a nous,
 // derriere son ordinateur portable, et il tape (les mains montent et descendent).
 function drawCharacterFrame(c, now) {
-  const meta = World.characterMeta();
+  const meta = charMeta();
   const walking = now < c.movingUntil;
   const jumping = now < (c.jumpUntil || 0);
   const moving = walking || jumping; // en saut, debout : il quitte son bureau
@@ -1555,19 +1773,44 @@ function drawCharacterFrame(c, now) {
   const frame = walking ? cycle[Math.floor(now / (1000 / (meta.fps || 8))) % cycle.length] : jumping ? 1 : 0;
   const dir = walking ? c.dir : 0;
   const typing = moving ? -1 : Math.floor(now / TYPING_MS) % 2;
-  const key = `${c.variant}:${dir}:${frame}:${typing}`;
+  const glow = !moving && c.speaking && c.costume >= 0 ? 1 : 0; // le nez du renne
+  const key = `${c.variant}:${c.costume}:${dir}:${frame}:${typing}:${glow}`;
   if (key === c.drawn) return;
   c.drawn = key;
   const ctx = c.canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
   if (moving) {
-    World.drawFrame(ctx, c.variant, dir, frame, SPRITE_PAD_X, SPRITE_PAD_Y);
+    drawSprite(ctx, c, dir, frame, SPRITE_PAD_X, SPRITE_PAD_Y);
     return;
   }
   // Assis : un pixel plus bas que debout
-  World.drawFrame(ctx, c.variant, 0, 0, SPRITE_PAD_X, SPRITE_PAD_Y + 1);
+  drawSprite(ctx, c, 0, 0, SPRITE_PAD_X, SPRITE_PAD_Y + 1);
+  if (Noel.active) {
+    // A Noel, le bureau devient un etabli de lutin : chacun fabrique un jouet
+    if (glow) Noel.drawGlow(ctx, c.costume, SPRITE_PAD_X, SPRITE_PAD_Y + 1, 1);
+    const hands = c.costume >= 0 ? Noel.handsColor(c.costume) : variantSkin(c.variant);
+    Noel.drawBench(ctx, c.canvas.width, c.canvas.height, typing, World.fnv1a(String(c.id)), hands, now);
+    return;
+  }
   drawDesk(ctx, c, typing);
+}
+
+// Les costumes de Noel (24x28) sont plus grands que les personnages de tous
+// les jours (16x20) : sans costume, on centre le petit dans le grand cadre.
+function charMeta() {
+  return Noel.active ? Noel.meta() : World.characterMeta();
+}
+
+function drawSprite(ctx, c, dir, frame, dx, dy) {
+  if (Noel.active && c.costume >= 0 && Noel.drawFrame(ctx, c.costume, dir, frame, dx, dy)) return;
+  const big = charMeta(), small = World.characterMeta();
+  World.drawFrame(ctx, c.variant, dir, frame, dx + Math.floor((big.frameW - small.frameW) / 2), dy + big.frameH - small.frameH);
+}
+
+function variantSkin(variant) {
+  const variants = World.characterMeta().variants || [];
+  return (variants[variant % (variants.length || 1)] || {}).skin || "#f1c27d";
 }
 
 // Le bureau et le portable, en pixels du sprite (16x20, decale de SPRITE_PAD_X)
@@ -1598,11 +1841,13 @@ function ensureSceneTimer() {
     scenes.forEach((scene, roomId) => {
       const mine = !!myRoom && myRoom.id === roomId;
       scene.chars.forEach((c, id) => {
-        drawCharacterFrame(c, now);
         const talking = mine && (id === myId || connections[id]) && speakingLevel(id) > SPEAKING_LEVEL;
+        c.speaking = !!talking;
         c.el.classList.toggle("speaking", !!talking);
+        drawCharacterFrame(c, now);
       });
     });
+    if (Noel.active) Noel.tick(scenes, now);
   }, 1000 / 12);
 }
 
@@ -1610,6 +1855,11 @@ function ensureSceneTimer() {
 // propose un wizz ; dans un autre salon, on le rejoint (comme le bouton).
 function onSceneClick(roomId, e) {
   const charEl = e.target.closest(".scene-char");
+  if (charEl && charEl.classList.contains("me") && Noel.active) {
+    e.stopPropagation(); // le clic ne doit pas refermer la garde-robe aussitot
+    Noel.openWardrobe(charEl, myCostume, setCostume);
+    return;
+  }
   if (charEl && !charEl.classList.contains("me")) {
     const open = !charEl.classList.contains("open");
     document.querySelectorAll(".scene-char.open").forEach((el) => el.classList.remove("open"));
@@ -1662,6 +1912,7 @@ function landingSpot(x, dir) {
 function jump() {
   if (!myRoom || myX === null) return;
   if (Date.now() - lastJumpAt < JUMP_MS) return;
+  setGuard(false);
   lastJumpAt = Date.now();
   // En marchant on bondit toujours ; a l'arret, seulement si quelqu'un est
   // juste devant (sinon on saute sur place)
@@ -1706,20 +1957,83 @@ function jumpCharacter(id) {
   });
 }
 
+// ---- Se proteger ----
+// Fleche du bas (tenue) : mon personnage s'accroupit derriere un mur de neige
+// et les bombes s'y ecrasent. Deux secondes et demie au plus, puis un court
+// temps de recharge : on ne peut pas rester a l'abri indefiniment. Publie
+// dans users/{id}/guard pour que tout le monde voie le mur (et que la bombe
+// s'y ecrase chez tout le monde).
+const GUARD_MAX_MS = 2500;
+const GUARD_COOLDOWN_MS = 900;
+let guardOn = false;
+let guardTimer = null;
+let guardEndedAt = 0;
+
+function setGuard(on) {
+  if (on === guardOn) return;
+  if (on && (!myRoom || myX === null || Date.now() - guardEndedAt < GUARD_COOLDOWN_MS)) return;
+  guardOn = on;
+  clearTimeout(guardTimer);
+  if (on) guardTimer = setTimeout(() => setGuard(false), GUARD_MAX_MS);
+  else guardEndedAt = Date.now();
+  db.ref(`users/${myId}/guard`).set(on ? true : null);
+  updateScenes();
+}
+
+function isGuarding(id) {
+  return id === myId ? guardOn : allUsers[id]?.guard === true;
+}
+
+// ---- Bulles (Noel : "hohoho" tape au clavier) ----
+const emoteSeen = {};          // id -> dernier ts observe
+let lastEmoteAt = 0;
+
+function sendEmote(text) {
+  if (!myRoom || Date.now() - lastEmoteAt < 1500) return;
+  lastEmoteAt = Date.now();
+  db.ref(`users/${myId}/emote`).set({ text: String(text).slice(0, 40), ts: firebase.database.ServerValue.TIMESTAMP });
+  showEmote(myId, text);
+}
+
+function showEmote(id, text) {
+  if (!text) return;
+  scenes.forEach((scene) => {
+    const c = scene.chars.get(id);
+    if (c) Noel.bubble(c.el, String(text).slice(0, 40));
+  });
+  if (id === myId || sameRoom(id)) playSound("bells");
+}
+
+// ---- Costume de Noel (garde-robe : clic sur son personnage) ----
+function setCostume(key) {
+  myCostume = key;
+  Noel.setMyCostume(key);
+  db.ref(`users/${myId}/costume`).set(key);
+  scenes.forEach((scene) => {
+    const c = scene.chars.get(myId);
+    if (c) refreshCharacterLabel(c, myId);
+  });
+  updateScenes();
+}
+
 // ---- Bombes a eau ----
 // K : mon personnage lance une bombe a eau vers le plus proche dans la
 // direction ou il regarde. Seul dans mon salon, elle traverse le sol et tombe
 // dans le premier salon occupe en dessous, sur la personne la plus proche de
 // ma place. Elle retombe sur sa tete, eclate, et lui envoie un wizz (memes
 // regles : pas d'Occupe, 10 s entre deux wizz). Le lancer est publie dans
-// users/{id}/bomb pour que tout le monde la voie voler ; seul le lanceur
-// envoie le wizz.
+// users/{id}/bomb pour que tout le monde la voie voler. A l'impact, chacun
+// regarde si la cible saute (la bombe passe dessous) ou se protege (elle
+// s'ecrase sur le mur) ; c'est la cible qui decide si elle est touchee, et
+// qui se fait wizzer elle-meme. A Noel, ce sont des boules de neige.
 const BOMB_COOLDOWN_MS = 700;
-const BOMB_HAND_Y = 30;        // depart : a hauteur de main (px depuis le bas de la bande)
-const BOMB_HEAD_Y = 52;        // arrivee : sur la tete
+const BOMB_HAND_Y = Noel.active ? 34 : 30;  // depart : a hauteur de main (px depuis le bas de la bande)
+const BOMB_HEAD_Y = Noel.active ? 60 : 52;  // arrivee : sur la tete
 const BOMB_FLOOR_Y = 8;        // personne en face : elle s'ecrase au sol
+const BOMB_WALL_Y = 26;        // cible a l'abri : sur le haut du mur
 const BOMB_MISS_DIST = 22;
 const bombSeen = {};           // id -> dernier ts de lancer observe
+const bombHitAt = {};          // lanceur -> dernier wizz recu de lui par une bombe
 let lastBombAt = 0;
 
 function nearestTo(x, ids) {
@@ -1791,6 +2105,9 @@ function animateBomb(roomId, throwerId, bomb, mine) {
   }
   const hit = !!bomb.target && toScene.chars.has(bomb.target);
   const y1 = hit ? BOMB_HEAD_Y : BOMB_FLOOR_Y;
+  // Elle arrive sur moi : un "!" au-dessus de ma tete, le temps de sauter ou de me proteger
+  const targetChar = hit ? toScene.chars.get(bomb.target) : null;
+  if (targetChar && bomb.target === myId) targetChar.el.classList.add("incoming");
   const point = (scene, x, y) => {
     const r = scene.el.getBoundingClientRect();
     return { x: r.left + (x / 100) * r.width, y: r.bottom - y };
@@ -1801,30 +2118,65 @@ function animateBomb(roomId, throwerId, bomb, mine) {
   // Vers le bas, un petit saut suffit ; a plat, un vrai arc
   const peak = p1.y > p0.y + 20 ? 30 : Math.min(70, 28 + dist * 0.25);
   const el = document.createElement("div");
-  el.className = "water-bomb";
+  el.className = Noel.active ? "snowball" : "water-bomb";
   document.body.appendChild(el);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const spin = bomb.to >= bomb.from ? 1 : -1;
   const start = performance.now();
   const frame = (now) => {
     // Une bande a disparu (salon vide, on est parti) : la bombe aussi
-    if (!fromScene.el.isConnected || !toScene.el.isConnected) { el.remove(); return; }
+    if (!fromScene.el.isConnected || !toScene.el.isConnected) {
+      el.remove();
+      if (targetChar) targetChar.el.classList.remove("incoming");
+      return;
+    }
     const t = Math.min(1, (now - start) / duration);
     const a = point(fromScene, bomb.from, BOMB_HAND_Y), b = point(toScene, bomb.to, y1);
     // Monte puis retombe : a la fin elle descend sur la tete de la cible
-    el.style.left = `${a.x + (b.x - a.x) * t}px`;
-    el.style.top = `${a.y + (b.y - a.y) * t - 4 * peak * t * (1 - t)}px`;
+    const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t - 4 * peak * t * (1 - t);
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
     if (!reduced) el.style.transform = `translate(-50%, -50%) rotate(${spin * t * 540}deg)`;
+    if (Noel.active) Noel.trail(x, y);
     if (t < 1) { requestAnimationFrame(frame); return; }
     el.remove();
-    splashBomb(toScene, bomb.to, y1);
-    if (hit) soakCharacter(toScene, bomb.target);
-    if (mine && hit) sendWizz(bomb.target);
+    if (targetChar) targetChar.el.classList.remove("incoming");
+    const outcome = hit ? bombOutcome(toScene, bomb.target) : "miss";
+    if (outcome === "dodged") splashBomb(toScene, bomb.to, BOMB_FLOOR_Y, "dodged");
+    else if (outcome === "blocked") splashBomb(toScene, bomb.to, BOMB_WALL_Y, "blocked");
+    else splashBomb(toScene, bomb.to, y1, outcome === "miss" ? "floor" : "");
+    if (Noel.active && (mine || bomb.target === myId)) playSound("pof");
+    if (outcome !== "hit") return;
+    soakCharacter(toScene, bomb.target);
+    if (bomb.target === myId) hitByBomb(throwerId);
   };
   requestAnimationFrame(frame);
 }
 
-function splashBomb(scene, x, y) {
+// Au moment de l'impact : elle passe sous quelqu'un qui saute, s'ecrase sur
+// le mur de quelqu'un qui se protege, sinon elle le touche.
+function bombOutcome(scene, id) {
+  const c = scene.chars.get(id);
+  if (c && performance.now() < (c.jumpUntil || 0)) return "dodged";
+  if (isGuarding(id)) return "blocked";
+  return "hit";
+}
+
+// Touche par une bombe : c'est moi qui me wizze (memes regles que le wizz :
+// pas en Occupe, dix secondes entre deux venant de la meme personne).
+function hitByBomb(fromId) {
+  if (myStatus === "busy") return;
+  if (Date.now() - (bombHitAt[fromId] || 0) < WIZZ_COOLDOWN_MS) return;
+  bombHitAt[fromId] = Date.now();
+  const name = nameOf(fromId);
+  console.log(`[HiSam] Touche par ${name}`);
+  shakeScreen(true);
+  notify(Noel.active ? `${name} t'a eu avec une boule de neige !` : `${name} t'a eu avec une bombe a eau !`, "wizz");
+  if (navigator.vibrate) { try { navigator.vibrate([120, 60, 240]); } catch (e) { /* ignore */ } }
+}
+
+function splashBomb(scene, x, y, kind) {
+  if (Noel.active) { Noel.snowSplash(scene.el, x, y, kind); return; }
   const el = document.createElement("div");
   el.className = "water-splash";
   el.style.left = `${x}%`;
@@ -1849,6 +2201,7 @@ function splashBomb(scene, x, y) {
 function soakCharacter(scene, id) {
   const c = scene.chars.get(id);
   if (!c) return;
+  if (Noel.active) { Noel.snowHit(c.el, c.costumeKey); return; }
   c.el.classList.remove("soaked");
   void c.el.offsetWidth;
   c.el.classList.add("soaked");
@@ -1865,7 +2218,8 @@ function updateGroupStatus() {
   const others = roomPeers().map(nameOf);
   groupStatusEl.textContent = (others.length
     ? `${myRoom.name} : avec ${others.join(", ")}` + (isMuted ? " (micro coupe, clique sur le micro pour parler)" : "")
-    : `${myRoom.name} : seul(e) pour l'instant`) + " · fleches ← → pour bouger, espace pour sauter, K pour une bombe a eau";
+    : `${myRoom.name} : seul(e) pour l'instant`) +
+    ` · fleches ← → pour bouger, espace pour sauter, K pour une ${Noel.active ? "boule de neige" : "bombe a eau"}, ↓ pour te proteger`;
   groupStatusEl.classList.toggle("active", others.length > 0);
 }
 
@@ -2672,6 +3026,7 @@ function notify(message, type) {
 
 function playSound(type) {
   if (myStatus === "busy" && type !== "wizz") return;
+  if (Noel.active && Noel.playSound(type)) return; // clochettes de traineau
   try {
     // Le contexte partage, jamais un nouveau : WebKit plafonne a quatre
     // AudioContext par page, et le cinquieme leve. Passe ce seuil, plus aucun
@@ -2771,6 +3126,7 @@ function drawFavicon(badge) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("Hi", 16, 17);
+  if (Noel.active) Noel.faviconHat(ctx);
 
   // Badge rouge clignotant
   if (badge) {

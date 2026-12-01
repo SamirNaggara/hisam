@@ -1,0 +1,75 @@
+{
+  "frameW": 24,
+  "frameH": 28,
+  "dirs": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "framesPerDir": 3,
+  "walkCycle": [
+    1,
+    0,
+    2,
+    0
+  ],
+  "fps": 8,
+  "variants": [
+    {
+      "key": "pere-noel",
+      "label": "Père Noël",
+      "skin": "#f7c9a3"
+    },
+    {
+      "key": "mere-noel",
+      "label": "Mère Noël",
+      "skin": "#f7c9a3"
+    },
+    {
+      "key": "lutin",
+      "label": "Lutin",
+      "skin": "#f7c9a3"
+    },
+    {
+      "key": "renne",
+      "label": "Renne au nez rouge",
+      "skin": "#8b5a34",
+      "glow": [
+        11.5,
+        11
+      ],
+      "glowColor": "#ff3b3b"
+    },
+    {
+      "key": "bonhomme-de-neige",
+      "label": "Bonhomme de neige",
+      "skin": "#5d391f"
+    },
+    {
+      "key": "pain-d-epice",
+      "label": "Pain d'épice",
+      "skin": "#c4773a"
+    },
+    {
+      "key": "casse-noisette",
+      "label": "Casse-noisette",
+      "skin": "#f7c9a3"
+    },
+    {
+      "key": "pingouin",
+      "label": "Pingouin",
+      "skin": "#2b2735"
+    },
+    {
+      "key": "grincheux",
+      "label": "Le Grincheux",
+      "skin": "#79b53a"
+    },
+    {
+      "key": "sapin",
+      "label": "Sapin",
+      "skin": "#1b6c3b"
+    }
+  ]
+}
