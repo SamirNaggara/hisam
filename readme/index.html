@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../noel.css?v=noel-5">
+  <link rel="stylesheet" href="../noel.css?v=noel-7">
   <style>
     :root {
       --card: #fffaf1;
@@ -232,18 +232,19 @@
 
     <section class="guide-card room-card" id="bouger">
       <h2>Bouger dans un salon</h2>
-      <p>Chacun a son personnage dans la bande de son salon. À l'arrêt, il s'assied à son établi et fabrique un jouet au marteau (toujours le même jouet pour une personne donnée).</p>
+      <p>Pour Noël, chaque salon est <b>un paquet cadeau</b> : son papier, son ruban, son gros nœud, et le nom du salon sur l'étiquette « Pour : … ». Quand quelqu'un est dedans, le paquet est ouvert et on voit la pièce : un mur décoré au fond, un grand parquet où chacun se déplace <b>dans les quatre directions</b>.</p>
+      <p>À l'arrêt, chaque personnage <b>danse</b>, et chacun a sa danse : sautillements, déhanché, toupie, twist, moonwalk, headbang… (toujours la même pour une personne donnée). Les gens en Occupé, eux, restent sagement immobiles.</p>
       <dl class="keys">
-        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Marcher. Ou clique dans la bande de ton salon, ton personnage y va. On ne traverse personne.</dd>
+        <dt><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></dt><dd>Marcher dans les quatre directions. Marche aussi avec <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, ou en cliquant dans la pièce. On ne traverse personne, on glisse le long des gens.</dd>
         <dt><kbd>Espace</kbd></dt><dd>Sauter. En marchant (ou tourné vers quelqu'un collé à toi), c'est un bond qui passe par-dessus les gens.</dd>
         <dt><kbd>K</kbd></dt><dd>Lancer une boule de neige (voir plus bas).</dd>
-        <dt><kbd>↓</kbd> tenue</dt><dd>S'abriter derrière un mur de neige.</dd>
+        <dt><kbd>Maj</kbd> tenue</dt><dd>S'abriter derrière un mur de neige.</dd>
         <dt><kbd>C</kbd></dt><dd>Ouvrir ou fermer le chat.</dd>
       </dl>
       <p class="note">Les touches ne marchent pas quand tu écris dans un champ (le chat par exemple) : tu peux taper tranquillement.</p>
       <h3>Sur mobile (ou à la souris)</h3>
       <ul>
-        <li><b>Marcher</b> : touche un endroit de la bande de ton salon.</li>
+        <li><b>Marcher</b> : touche un endroit de la pièce.</li>
         <li><b>Lancer une boule de neige</b> : touche quelqu'un, une petite bulle s'ouvre au-dessus de lui avec « Wizz » et « Boule de neige ». Ça marche aussi sur les gens des autres salons.</li>
         <li><b>Parer</b> : quand le « ! » jaune apparaît au-dessus de ta tête, touche ton personnage : le mur de neige se lève un instant.</li>
         <li><b>Sauter</b> (pour esquiver) : touche deux fois rapidement ton personnage.</li>
@@ -254,11 +255,11 @@
 
     <section class="guide-card room-card" id="bataille">
       <h2>La bataille de boules de neige</h2>
-      <p><kbd>K</kbd> : ton personnage lance une boule de neige sur la personne la plus proche <b>dans la direction où il regarde</b> (sinon la plus proche tout court). Tout le monde la voit voler. Si elle touche : « POF ! », la cible devient toute blanche, grelotte, garde un tas de neige sur la tête, et elle se fait wizzer.</p>
+      <p><kbd>K</kbd> : ton personnage lance une boule de neige sur la personne la plus proche <b>dans la direction où il regarde</b> (à gauche, à droite, vers le fond ou vers l'avant ; sinon la plus proche tout court). Comme on bouge dans les quatre directions, on peut se cacher derrière les autres, contourner, prendre à revers. Tout le monde la voit voler. Si elle touche : « POF ! », la cible devient toute blanche, grelotte, garde un tas de neige sur la tête, et elle se fait wizzer.</p>
       <h3>Se défendre</h3>
       <ul>
         <li>Quand une boule arrive sur toi, un <b>« ! » jaune</b> clignote au-dessus de ta tête. Tu as un instant pour réagir.</li>
-        <li><b>Parer</b> : tiens <kbd>↓</kbd>. Ton personnage s'accroupit derrière un mur de neige, la boule s'y écrase (« Paré ! »). Le mur tient deux secondes et demie au plus, puis il faut un petit moment avant de pouvoir le relever : impossible de rester planqué toute la journée.</li>
+        <li><b>Parer</b> : tiens <kbd>Maj</kbd>. Ton personnage s'accroupit derrière un mur de neige, la boule s'y écrase (« Paré ! »). Le mur tient deux secondes et demie au plus, puis il faut un petit moment avant de pouvoir le relever : impossible de rester planqué toute la journée.</li>
         <li><b>Esquiver</b> : <kbd>Espace</kbd> au bon moment, la boule passe sous toi et s'écrase par terre (« Raté ! »).</li>
         <li>Sur mobile : touche ton personnage quand le « ! » apparaît pour parer, deux fois rapidement pour sauter. Pour lancer, touche quelqu'un puis « Boule de neige ».</li>
         <li>C'est toi qui décides si tu es touché : si tu as paré sur ton écran, tu n'es pas wizzé.</li>
@@ -321,7 +322,7 @@
   </main>
 
   <script src="../noel-cadeaux.js?v=noel-4"></script>
-  <script src="../noel.js?v=noel-4"></script>
+  <script src="../noel.js?v=noel-6"></script>
   <script>
     // Galerie des costumes, dessinee depuis la vraie planche
     const DESCRIPTIONS = {

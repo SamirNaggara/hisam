@@ -143,80 +143,6 @@
     ctx.fillRect(Math.floor(x) - 1, Math.floor(y) - 1, 1, 1);
   }
 
-  function handsColor(idx, fallback) {
-    const v = (meta().variants || [])[idx];
-    return (v && v.skin) || fallback || "#f7c9a3";
-  }
-
-  // ---- L'etabli : a l'arret, chacun fabrique un jouet ----
-  // Le meme jouet pour une personne donnee, chez tout le monde.
-  const TOYS = [
-    { // paquet cadeau
-      pal: { r: "#d9293b", y: "#f6c945", d: "#9c1b2b" },
-      px: [".y.y.", "rryrr", "yyyyy", "rryrr", "ddydd"],
-    },
-    { // train
-      pal: { r: "#d9293b", b: "#2b2735", y: "#f6c945", u: "#3c71d6" },
-      px: ["b....", "rr.uu", "rrruu", "rrruu", "b.b.b"],
-    },
-    { // ours en peluche
-      pal: { n: "#a0703f", m: "#e6c79c", e: "#2a1a2c" },
-      px: ["n.n..", "nnn..", "nen..", "mnmn.", "n.n.."].map((r) => r.replace(/\./g, ".")),
-    },
-    { // cheval a bascule
-      pal: { n: "#b07a46", r: "#d9293b", y: "#f6c945" },
-      px: ["nn...", "nnnnn", ".nnnn", ".n..n", "rrrrr"],
-    },
-    { // toupie
-      pal: { u: "#3c71d6", y: "#f6c945", r: "#d9293b" },
-      px: ["..y..", ".uuu.", "rrrrr", ".uuu.", "..y.."],
-    },
-    { // soldat de bois
-      pal: { b: "#2b2735", r: "#d9293b", s: "#f7c9a3", w: "#fbfbff" },
-      px: [".bb..", ".ss..", ".rr..", ".ww..", ".bb.."],
-    },
-  ];
-
-  function drawBench(ctx, w, h, typing, seed, hands, now) {
-    const px = (c, x, y, pw = 1, ph = 1) => { ctx.fillStyle = c; ctx.fillRect(x, y, pw, ph); };
-    const top = h - 8;
-    // Mains sur l'etabli, de chaque cote
-    const left = typing < 0 ? 0 : typing;
-    px(hands, 6, top - 2 - left, 2, 2);
-    // Le jouet en cours
-    const toy = TOYS[seed % TOYS.length];
-    const tx = 16, ty = top - 5;
-    toy.px.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) {
-        const k = row[x];
-        if (k !== "." && toy.pal[k]) px(toy.pal[k], tx + x, ty + y);
-      }
-    });
-    // Le marteau, dans la main droite : il tape sur le jouet
-    const up = typing === 1;
-    const hx = 23, hy = up ? top - 7 : top - 4;
-    px("#7a4a24", hx, hy + 1, 1, 4);           // manche
-    px("#9aa0ad", hx - 1, hy, 3, 2);           // tete
-    px("#d3d7df", hx - 1, hy, 1, 1);
-    px(hands, hx - 1, hy + 3, 2, 2);           // la main
-    // Une etincelle quand ca tape
-    if (!up && typing >= 0 && Math.floor(now / 180) % 4 === 0) {
-      px("#fff6b0", tx + 5, ty - 1);
-      px("#f6c945", tx + 6, ty - 2);
-    }
-    // Plateau (bois clair) puis facade (planches), qui cache les jambes
-    px("#c98b4f", 0, top, w, 2);
-    px("#e0a96a", 1, top, w - 2, 1);
-    px("#8a5530", 1, top + 2, w - 2, 6);
-    px("#6e4123", 1, top + 4, w - 2, 1);
-    px("#6e4123", 1, top + 7, w - 2, 1);
-    px("#a5683b", 3, top + 2, 1, 6);
-    px("#a5683b", w - 4, top + 2, 1, 6);
-    // Une branche de houx sur la facade
-    px("#2fa25a", Math.floor(w / 2) - 2, top + 3, 2, 1);
-    px("#2fa25a", Math.floor(w / 2) + 1, top + 3, 2, 1);
-    px("#d9293b", Math.floor(w / 2), top + 3, 1, 1);
-  }
 
   // ============================================================
   // Mini police 3x5 (initiales sur les chaussettes)
@@ -247,6 +173,7 @@
   // Decor des salons : un atelier, dessine en pixel art (echelle 2)
   // ============================================================
   const SCALE = 2;
+  const WALL_PX = 92;          // hauteur du mur du fond, en pixels d'ecran (app.js s'en sert)
   const THEMES = [
     { wall: "#7c2232", wall2: "#6a1c2a", trim: "#f6c945" },   // bordeaux
     { wall: "#1f5b3f", wall2: "#194d35", trim: "#f2e3c0" },   // vert sapin
@@ -317,7 +244,7 @@
     const th = THEMES[d.rank % THEMES.length];
     const R = rng(hash("decor:" + d.roomId));
     const px = (c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
-    const floorY = H - 13;
+    const floorY = Math.min(H - 10, Math.round(WALL_PX / SCALE));
     const wainY = floorY - 12;
 
     // Mur : papier peint a rayures et petits motifs
@@ -345,13 +272,30 @@
       for (let x = (i * 13) % 29; x < W; x += 29) px("#7d4c28", x, y, 1, 3);
     }
     px("#b5774a", 0, floorY, W, 1);
-    // Tapis rouge au centre
-    const rugW = Math.min(W - 20, 120);
+    // Grand tapis rouge au centre de la piece
+    const rugW = Math.min(W - 30, 170);
     const rugX = Math.round((W - rugW) / 2);
-    px("#a51f2f", rugX, floorY + 4, rugW, H - floorY - 5);
-    px("#f6c945", rugX + 2, floorY + 5, rugW - 4, 1);
-    px("#f6c945", rugX + 2, H - 3, rugW - 4, 1);
-    for (let x = rugX; x < rugX + rugW; x += 3) px("#e9e1cf", x, H - 1, 1, 1);
+    const rugY = floorY + 8, rugH = Math.max(8, H - floorY - 16);
+    px("#8f1a28", rugX - 1, rugY - 1, rugW + 2, rugH + 2);
+    px("#a51f2f", rugX, rugY, rugW, rugH);
+    px("#f6c945", rugX + 3, rugY + 2, rugW - 6, 1);
+    px("#f6c945", rugX + 3, rugY + rugH - 3, rugW - 6, 1);
+    px("#f6c945", rugX + 3, rugY + 2, 1, rugH - 4);
+    px("#f6c945", rugX + rugW - 4, rugY + 2, 1, rugH - 4);
+    for (let x = rugX + 8; x < rugX + rugW - 8; x += 12) {
+      for (let y = rugY + 6; y < rugY + rugH - 5; y += 10) {
+        px("#c8384a", x, y, 3, 1); px("#c8384a", x + 1, y - 1, 1, 3); // petits flocons tisses
+      }
+    }
+    // Des confettis et des bouts de papier de soie : on est dans un cadeau
+    const conf = ["#f6c945", "#4dd2ff", "#ff8cf0", "#7dff7a", "#fbfbff"];
+    for (let i = 0; i < Math.round(W / 6); i++) {
+      const x = Math.floor(R() * W), y = floorY + 3 + Math.floor(R() * (H - floorY - 5));
+      if (x > rugX - 2 && x < rugX + rugW + 2 && y > rugY - 2 && y < rugY + rugH + 2) continue;
+      px(conf[i % conf.length], x, y, 1 + (i % 2), 1);
+    }
+    // Ombre du mur sur le sol
+    px("rgba(0,0,0,0.18)", 0, floorY + 1, W, 2);
 
     const lay = layoutOf(d);
     d.layout = lay;
@@ -604,7 +548,7 @@
     if (!d.layout || d.layout.mistletoe == null || !d.w) return;
     const mx = (d.layout.mistletoe / d.w) * 100;
     const under = [];
-    chars.forEach((c) => { if (c.x !== null && Math.abs(c.x - mx) < 9) under.push(c); });
+    chars.forEach((c) => { if (c.x !== null && Math.abs(c.x - mx) < 9 && (c.y ?? 0) < 40) under.push(c); });
     if (under.length < 2) { mistletoeAt.delete(d.roomId); return; }
     const last = mistletoeAt.get(d.roomId) || 0;
     if (now - last < 2600) return;
@@ -637,6 +581,15 @@
 
   // Une bulle au-dessus de la tete. chat : un message du chat (plus long,
   // sur plusieurs lignes, reste plus longtemps)
+  function note(sceneEl, x, bottom) {
+    const n = el("span", "noel-note", sceneEl);
+    n.textContent = Math.random() < 0.5 ? "\u266A" : "\u266B";
+    n.style.left = `calc(${x}% + ${(Math.random() * 20 - 10).toFixed(0)}px)`;
+    n.style.bottom = `${bottom}px`;
+    n.style.setProperty("--drift", `${(Math.random() * 30 - 15).toFixed(0)}px`);
+    setTimeout(() => n.remove(), 1800);
+  }
+
   function bubble(charEl, text, chat) {
     if (!charEl) return;
     const old = charEl.querySelector(".noel-bubble");
@@ -663,13 +616,14 @@
     const word = el("b", "snow-word", s);
     word.textContent = kind === "blocked" ? "Pare !" : kind === "dodged" ? "Rate !" : kind === "floor" ? "" : "POF !";
     setTimeout(() => s.remove(), 900);
-    if (kind === "floor" || kind === "dodged") snowPile(sceneEl, x);
+    if (kind === "floor" || kind === "dodged") snowPile(sceneEl, x, y);
   }
 
   // Un petit tas de neige reste au sol un moment
-  function snowPile(sceneEl, x) {
+  function snowPile(sceneEl, x, bottom) {
     const p = el("span", "snow-pile", sceneEl);
     p.style.left = `${x}%`;
+    if (typeof bottom === "number") p.style.bottom = `${Math.max(2, bottom - 4)}px`;
     setTimeout(() => p.classList.add("melt"), 14000);
     setTimeout(() => p.remove(), 16000);
   }
@@ -1188,7 +1142,7 @@
     { t: "Les boules de Noel en verre viendraient de Meisenthal, en Moselle : une annee sans pommes a accrocher au sapin, en 1858." },
     { t: "Boite a musique : Vive le vent !", fx: "music" },
     { t: PAPILLOTES[2] },
-    { t: "Bataille ! K lance une boule de neige, fleche du bas pour se proteger derriere un mur, espace pour l'esquiver d'un saut." },
+    { t: "Bataille ! K lance une boule de neige, Maj (Shift) pour se proteger derriere un mur, espace pour l'esquiver d'un saut. Sur mobile : touche quelqu'un." },
     { t: "« Vive le vent » est l'adaptation francaise de Jingle Bells, ecrite par Francis Blanche en 1948." },
     { t: PAPILLOTES[3] },
     { t: "Sainte-Luce : « A la Sainte-Luce, les jours croissent du saut d'une puce. »" },
@@ -1608,8 +1562,7 @@
     setMyCostume,
     drawFrame,
     drawGlow,
-    handsColor,
-    drawBench,
+    WALL_PX,
     decorateScene,
     tick,
     openWardrobe,
@@ -1619,6 +1572,7 @@
     snowHit,
     trail,
     bubble,
+    note,
     playSound,
     setAudioContext(getter) { audioCtxGetter = getter; },
     onKey,

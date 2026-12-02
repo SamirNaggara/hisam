@@ -592,10 +592,10 @@ header h1 {
 
 .room-scene {
   position: relative;
-  height: 92px;
+  height: 200px;
   margin: 0 1.25rem 1rem;
   border-radius: 10px;
-  background: linear-gradient(to bottom, #f5f5f4 0%, #f5f5f4 72%, #e7e5e4 72%, #d6d3d1 100%);
+  background: linear-gradient(to bottom, #e7e5e4 0 46px, #d6d3d1 46px 48px, #f5f5f4 48px);
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
@@ -608,24 +608,24 @@ header h1 {
 }
 
 .room-scene.mine {
-  background: linear-gradient(to bottom, #f0fdfa 0%, #f0fdfa 72%, #99f6e4 72%, #5eead4 100%);
+  background: linear-gradient(to bottom, #ccfbf1 0 46px, #99f6e4 46px 48px, #f0fdfa 48px);
   cursor: crosshair;
 }
 
 @keyframes scene-open {
   from { height: 0; margin-bottom: 0; opacity: 0; }
-  to { height: 92px; opacity: 1; }
+  to { height: 200px; opacity: 1; }
 }
 
+/* Les pieds du personnage sont a (left, top) : app.js les place */
 .scene-char {
   position: absolute;
-  bottom: 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  transform: translateX(-50%);
-  transition: left 0.15s linear;
+  transform: translate(-50%, -100%);
+  transition: left 0.15s linear, top 0.15s linear;
   cursor: pointer;
 }
 
@@ -636,17 +636,14 @@ header h1 {
 .scene-char.me {
   transition: none;
   cursor: default;
-  z-index: 2;
 }
 
 @keyframes char-in {
-  from { opacity: 0; transform: translate(-50%, -10px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+  from { opacity: 0; transform: translate(-50%, calc(-100% - 10px)); }
+  to { opacity: 1; transform: translate(-50%, -100%); }
 }
 
 .scene-sprite {
-  width: 48px;
-  height: 44px;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }

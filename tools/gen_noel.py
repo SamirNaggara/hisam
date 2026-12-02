@@ -7,8 +7,9 @@ jours), 4 directions x 3 frames, une ligne par costume.
     python3 tools/gen_noel.py --preview /tmp/n.png  # apercu agrandi
 
 Chaque costume est dessine deux fois en ASCII : de face et de profil (gauche).
-Le profil droit est le miroir, le dos reprend la face (les salons ne montrent
-jamais le dos). Le contour sombre est ajoute automatiquement autour de la
+Le profil droit est le miroir. Le dos est deduit de la face : dans certaines
+zones (le visage, le devant du costume), des couleurs sont remplacees par
+celles des cheveux, du bonnet ou du dos (cle "back" de chaque costume). Le contour sombre est ajoute automatiquement autour de la
 silhouette, les frames de marche sont deduites de la pose au repos.
 
 Une ligne de 12 caracteres est la moitie gauche d'une ligne symetrique ; une
@@ -63,6 +64,7 @@ def rows(*lines):
 
 SANTA = dict(
     key="pere-noel", label="Père Noël", hands="#f7c9a3",
+    back=[((8, 15), (0, 24), {"S": "W", "E": "W", "c": "W"}), ((15, 19), (0, 24), {"W": "R", "w": "r"}), ((19, 20), (0, 24), {"Y": "B"})],
     legs=22,
     down=rows(
         "........................",
@@ -129,6 +131,7 @@ SANTA = dict(
 
 MERE_NOEL = dict(
     key="mere-noel", label="Mère Noël", hands="#f7c9a3",
+    back=[((7, 14), (0, 24), {"S": "W", "E": "W", "Y": "W", "c": "W", "r": "W"}), ((16, 22), (6, 18), {"W": "R", "w": "r", "G": "R"})],
     legs=23,
     down=rows(
         "............",
@@ -195,6 +198,7 @@ MERE_NOEL = dict(
 
 LUTIN = dict(
     key="lutin", label="Lutin", hands="#f7c9a3",
+    back=[((9, 15), (6, 18), {"S": "N", "E": "N", "c": "N", "r": "N", "s": "N"}), ((18, 19), (0, 24), {"Y": "n"})],
     legs=22,
     down=rows(
         ".................YY.....",
@@ -261,6 +265,7 @@ LUTIN = dict(
 
 RENNE = dict(
     key="renne", label="Renne au nez rouge", hands="#8b5a34",
+    back=[((8, 14), (5, 19), {"e": "N", "E": "N", "M": "N", "R": "N", "n": "N"}), ((15, 22), (0, 24), {"M": "N", "R": "G"})],
     legs=22, glow=[11.5, 11], glowColor="#ff3b3b",
     down=rows(
         "..n..n......",
@@ -327,6 +332,7 @@ RENNE = dict(
 
 BONHOMME = dict(
     key="bonhomme-de-neige", label="Bonhomme de neige", hands="#5d391f",
+    back=[((8, 13), (0, 24), {"E": "W", "O": "W", "o": "w", "B": "W"}), ((16, 25), (9, 15), {"B": "W"})],
     legs=None,
     down=rows(
         "........BBBB",
@@ -393,6 +399,7 @@ BONHOMME = dict(
 
 PAIN_EPICE = dict(
     key="pain-d-epice", label="Pain d'épice", hands="#c4773a",
+    back=[((7, 12), (0, 24), {"E": "T", "W": "T", "c": "T"}), ((15, 20), (0, 24), {"R": "T", "G": "T"})],
     legs=22,
     colors={"T": "#c4773a", "t": "#94531f"},
     down=rows(
@@ -460,6 +467,7 @@ PAIN_EPICE = dict(
 
 CASSE_NOISETTE = dict(
     key="casse-noisette", label="Casse-noisette", hands="#f7c9a3",
+    back=[((7, 14), (0, 24), {"S": "W", "E": "W", "c": "W", "B": "W"}), ((4, 6), (0, 24), {"Y": "B"}), ((14, 20), (0, 24), {"Y": "R"})],
     legs=21,
     down=rows(
         "...........R",
@@ -526,6 +534,7 @@ CASSE_NOISETTE = dict(
 
 PINGOUIN = dict(
     key="pingouin", label="Pingouin", hands="#2b2735",
+    back=[((5, 25), (4, 20), {"W": "B", "E": "B", "O": "B", "o": "B", "c": "B"})],
     legs=25,
     down=rows(
         "..........WW",
@@ -592,6 +601,7 @@ PINGOUIN = dict(
 
 GRINCHEUX = dict(
     key="grincheux", label="Le Grincheux", hands="#79b53a",
+    back=[((7, 14), (0, 24), {"K": "F", "E": "F", "W": "F", "f": "F"}), ((15, 18), (0, 24), {"W": "R"}), ((19, 20), (0, 24), {"Y": "B"})],
     legs=22,
     colors={"F": "#79b53a", "f": "#4f8524", "K": "#ffe14a"},
     down=rows(
@@ -659,6 +669,7 @@ GRINCHEUX = dict(
 
 SAPIN = dict(
     key="sapin", label="Sapin", hands="#1b6c3b",
+    back=[((0, 28), (0, 24), {"E": "G"})],
     legs=24, twinkle=True,
     down=rows(
         "...........Y",
@@ -812,6 +823,16 @@ def mirror(grid):
     return [r[::-1] for r in grid]
 
 
+def back_view(costume):
+    """Le dos : la face, ou le visage et le devant prennent la couleur du dos."""
+    grid = [list(r) for r in costume["down"]]
+    for (y0, y1), (x0, x1), mapping in costume.get("back", []):
+        for y in range(y0, min(y1, H)):
+            for x in range(x0, min(x1, W)):
+                grid[y][x] = mapping.get(grid[y][x], grid[y][x])
+    return ["".join(r) for r in grid]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--preview", help="ecrit un apercu agrandi a ce chemin")
@@ -823,7 +844,8 @@ def main():
     for ci, costume in enumerate(COSTUMES):
         down = walk_frames(costume, "down")
         left = walk_frames(costume, "left")
-        frames = {"down": down, "left": left, "right": [mirror(f) for f in left], "up": down}
+        up = walk_frames(dict(costume, down=back_view(costume)), "down")
+        frames = {"down": down, "left": left, "right": [mirror(f) for f in left], "up": up}
         for di, d in enumerate(DIRS):
             for fi in range(FRAMES_PER_DIR):
                 pal = palette(costume, fi)

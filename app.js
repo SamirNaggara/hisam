@@ -18,7 +18,7 @@
 // Structure Firebase :
 //   /users/{userId}  → { name, online, avatar, muted, status, ts,
 //                        room: { id, name },        (absent = dans le hall)
-//                        roomX }                    (place du personnage dans son salon, 0..100)
+//                        roomX, roomY }             (place du personnage dans son salon, 0..100)
 //                      status = "available" | "busy"
 //   /logs/{pushId}   → { type, user, ts, date }   (date = ts en clair, heure locale)
 //   /rooms/{roomId}  → { name, createdAt, createdBy, createdById }
@@ -28,7 +28,8 @@
 // Les salons restent dans /rooms quand tout le monde est parti ; on peut les
 // renommer, et les supprimer quand ils sont vides. Un salon a la fois.
 // users/{id}/room dit ou est chacun. Dans un salon, chacun a son personnage,
-// qui ne bouge qu'a l'horizontale (fleches ou clic) sans traverser les autres.
+// qui se deplace dans les quatre directions (fleches, ZQSD ou clic) sans
+// traverser les autres, et qui danse a l'arret.
 //
 // Ce fichier est la couche reseau/audio : Firebase (annuaire, presence,
 // salons) + PeerJS (voix et video en pair a pair), plus le hall des salons.
@@ -89,7 +90,7 @@ let micProcessing = null; // chaine de nettoyage { stream, destroy }
 let isMuted = true;       // on arrive micro coupe ; le flux envoye est alors silentStream()
 let silentAudioStream = null; // piste muette envoyee aux pairs tant que le micro est coupe
 let connections = {}; // peerId → MediaConnection
-const APP_VERSION = "salons-14";
+const APP_VERSION = "salons-15";
 const PEER_MAX_RECONNECT = 8;
 const RESYNC_INTERVAL_MS = 5000;
 let resyncTimer = null;
@@ -336,7 +337,10 @@ function presenceFields() {
   };
   if (myRoom) fields.room = myRoom;
   if (myCostume) fields.costume = myCostume;
-  if (myRoom && myX !== null) fields.roomX = Math.round(myX * 10) / 10;
+  if (myRoom && myX !== null) {
+    fields.roomX = Math.round(myX * 10) / 10;
+    fields.roomY = Math.round(myY * 10) / 10;
+  }
   return fields;
 }
 
@@ -1017,6 +1021,7 @@ function renderRooms() {
     const n = room.members.length;
     const card = document.createElement("div");
     card.className = "room-card" + (mine ? " room-active" : "");
+    card.dataset.gift = String(rank % 3); // Noel : le papier cadeau du salon
 
     const head = document.createElement("div");
     head.className = "room-card-header";
@@ -1447,26 +1452,30 @@ chatForm.addEventListener("submit", (e) => {
 });
 
 // ---- Scene des salons : un personnage par personne ----
-// Des qu'il y a quelqu'un dans un salon, une bande s'ouvre sous son nom avec
-// un personnage par membre. On ne bouge qu'a l'horizontale (fleches, ou clic
-// dans la bande de son salon) et on ne traverse personne : a plusieurs, on se
-// pousse dans l'espace qu'il y a. Ma place est publiee dans users/{id}/roomX
-// (0..100) : l'onDisconnect de la presence l'efface avec le reste.
+// Des qu'il y a quelqu'un dans un salon, la piece s'ouvre sous son nom (a
+// Noel, l'interieur du cadeau) : un mur au fond, un sol ou chacun se deplace
+// dans les quatre directions (fleches, ZQSD/WASD, ou clic dans la piece), sans
+// traverser personne. Ma place (x, y) est publiee dans users/{id}/roomX et
+// roomY, de 0 a 100 : x de gauche a droite, y du fond (pres du mur) vers
+// l'avant. Chacun la convertit en pixels avec la taille de sa propre piece.
+// A l'arret, chacun danse, chacun a sa danse.
 const SCENE_EDGE = 4;          // marge aux deux bouts (unites de 0..100)
-const SCENE_GAP = 9;           // ecart minimal entre deux personnages
-const WALK_SPEED = 32;         // unites par seconde
+const WALK_PX = 150;           // vitesse de marche, en pixels par seconde
+const CHAR_W = Noel.active ? 44 : 32;   // deux personnages ne se chevauchent pas :
+const CHAR_D = 18;                      // ecart minimal en largeur et en profondeur (px)
 const REMOTE_MOVE_MS = 260;    // un pair dont la place vient de changer "marche" encore ce temps
 const SPEAKING_LEVEL = 0.04;
-const SPRITE_PAD_X = 4;        // marge du canvas autour du sprite (pixels du sprite)
-const SPRITE_PAD_Y = 2;
-const TYPING_MS = 180;         // rythme de la frappe au clavier a l'arret
+const SPRITE_PAD_X = 3;        // marge du canvas autour du sprite (pixels du sprite), pour danser
+const SPRITE_PAD_Y = 4;
+const SPRITE_SCALE = 2;
 
-const scenes = new Map();      // roomId -> { el, floor, chars: Map(id -> char) }
+const scenes = new Map();      // roomId -> { el, chars: Map(id -> char) }
 let myX = null;                // ma place dans mon salon, null hors salon
-let myDir = 0;                 // indice dans World.DIRS : 0 face, 1 gauche, 2 droite
+let myY = null;
+let myDir = 0;                 // indice dans World.DIRS : 0 face, 1 gauche, 2 droite, 3 dos
 let myWalking = false;
-let walkTarget = null;         // place visee apres un clic dans la bande
-const keysHeld = { left: false, right: false };
+let walkTarget = null;         // { x, y } vise apres un clic dans la piece
+const keysHeld = { left: false, right: false, up: false, down: false };
 let walkRaf = null;
 let walkLast = 0;
 let sceneTimer = null;
@@ -1477,6 +1486,28 @@ function clampX(x) {
   return Math.max(SCENE_EDGE, Math.min(100 - SCENE_EDGE, x));
 }
 
+function clampY(y) {
+  return Math.max(0, Math.min(100, y));
+}
+
+// Geometrie d'une piece : les pieds vont de "top" (contre le mur) a "bottom"
+function sceneGeom(scene) {
+  const w = (scene && scene.el.clientWidth) || 600;
+  const h = (scene && scene.el.clientHeight) || 220;
+  const wall = Noel.active ? Noel.WALL_PX : 46;
+  return { w, h, top: Math.min(h - 20, wall + 10), bottom: h - 6 };
+}
+
+function myScene() {
+  return myRoom ? scenes.get(myRoom.id) : null;
+}
+
+// Pieds d'un personnage, en pixels dans sa piece
+function feetPx(scene, x, y) {
+  const g = sceneGeom(scene);
+  return { left: (x / 100) * g.w, top: g.top + (y / 100) * (g.bottom - g.top), g };
+}
+
 // Place d'un pair : celle qu'il publie, sinon une place stable tiree de son id
 function remoteX(id) {
   const x = allUsers[id]?.roomX;
@@ -1484,24 +1515,55 @@ function remoteX(id) {
   return SCENE_EDGE + (World.fnv1a(String(id)) % (100 - 2 * SCENE_EDGE));
 }
 
+function remoteY(id) {
+  const y = allUsers[id]?.roomY;
+  if (typeof y === "number" && Number.isFinite(y)) return clampY(y);
+  return 20 + (World.fnv1a("y" + id) % 60);
+}
+
+function posOf(id) {
+  return id === myId && myX !== null ? { x: myX, y: myY } : { x: remoteX(id), y: remoteY(id) };
+}
+
 function othersInMyRoom() {
-  return Object.keys(allUsers).filter(sameRoom).map(remoteX);
+  return Object.keys(allUsers).filter(sameRoom).map((id) => ({ id, x: remoteX(id), y: remoteY(id) }));
+}
+
+// Ecart entre deux places, en pixels de ma piece
+function gapPx(a, b) {
+  const g = sceneGeom(myScene());
+  return { dx: ((a.x - b.x) / 100) * g.w, dy: ((a.y - b.y) / 100) * (g.bottom - g.top) };
+}
+
+function overlaps(a, b) {
+  const { dx, dy } = gapPx(a, b);
+  return Math.abs(dx) < CHAR_W && Math.abs(dy) < CHAR_D;
+}
+
+function distPx(a, b) {
+  const { dx, dy } = gapPx(a, b);
+  return Math.hypot(dx, dy * 2); // la profondeur compte double : on y est plus serres
 }
 
 // En arrivant : la place la plus eloignee des autres, au plus pres du centre
-function pickFreeX() {
+function pickFreeSpot() {
   const others = othersInMyRoom();
-  let best = 50, bestScore = -Infinity;
-  for (let x = SCENE_EDGE; x <= 100 - SCENE_EDGE; x += 1) {
-    const room = others.length ? Math.min(...others.map((o) => Math.abs(o - x))) : 100;
-    const score = Math.min(room, SCENE_GAP * 2) * 10 - Math.abs(x - 50) / 10;
-    if (score > bestScore) { bestScore = score; best = x; }
+  let best = { x: 50, y: 50 }, bestScore = -Infinity;
+  for (let x = SCENE_EDGE; x <= 100 - SCENE_EDGE; x += 2) {
+    for (let y = 10; y <= 90; y += 10) {
+      const p = { x, y };
+      const room = others.length ? Math.min(...others.map((o) => distPx(p, o))) : 500;
+      const score = Math.min(room, 3 * CHAR_W) * 10 - Math.hypot(x - 50, y - 55) / 10;
+      if (score > bestScore) { bestScore = score; best = p; }
+    }
   }
   return best;
 }
 
 function enterScene() {
-  myX = pickFreeX();
+  const spot = pickFreeSpot();
+  myX = spot.x;
+  myY = spot.y;
   myDir = 0;
   publishRoomX(true);
 }
@@ -1509,10 +1571,11 @@ function enterScene() {
 function leaveScene() {
   setGuard(false);
   myX = null;
+  myY = null;
   stopWalking();
   clearTimeout(xWriteTimer);
   xWriteTimer = null;
-  db.ref(`users/${myId}/roomX`).remove();
+  db.ref(`users/${myId}`).update({ roomX: null, roomY: null });
 }
 
 function publishRoomX(force) {
@@ -1522,7 +1585,7 @@ function publishRoomX(force) {
     xWriteTimer = null;
     if (!myRoom || myX === null) return;
     lastXWrite = Date.now();
-    db.ref(`users/${myId}/roomX`).set(Math.round(myX * 10) / 10);
+    db.ref(`users/${myId}`).update({ roomX: Math.round(myX * 10) / 10, roomY: Math.round(myY * 10) / 10 });
   };
   if (force || now - lastXWrite >= POSITION_MIN_INTERVAL_MS) {
     clearTimeout(xWriteTimer);
@@ -1537,21 +1600,36 @@ function republishRoomX() {
   publishRoomX(true);
 }
 
-// Un pas de dx : on s'arrete contre le premier personnage rencontre. Deja
-// colle a quelqu'un (deux arrivees au meme instant), on peut toujours s'eloigner.
-function stepX(x, dx) {
-  let next = clampX(x + dx);
-  othersInMyRoom().forEach((o) => {
-    if (dx > 0 && o > x) next = Math.min(next, Math.max(x, o - SCENE_GAP));
-    if (dx < 0 && o < x) next = Math.max(next, Math.min(x, o + SCENE_GAP));
-  });
-  return next;
+// Un pas vers (x + dx, y + dy) : on ne rentre dans personne, on glisse le long
+// de quelqu'un si on le frole. Deja colle a quelqu'un (deux arrivees au meme
+// instant), on peut toujours s'en eloigner.
+function stepTo(dx, dy) {
+  const cur = { x: myX, y: myY };
+  const others = othersInMyRoom();
+  const free = (p) => others.every((o) => !overlaps(p, o) || (overlaps(cur, o) && distPx(p, o) > distPx(cur, o)));
+  const tries = [
+    { x: clampX(myX + dx), y: clampY(myY + dy) },
+    { x: clampX(myX + dx), y: myY },
+    { x: myX, y: clampY(myY + dy) },
+  ];
+  return tries.find((p) => (p.x !== myX || p.y !== myY) && free(p)) || cur;
 }
 
-function walkDirection() {
-  if (keysHeld.left !== keysHeld.right) return keysHeld.left ? -1 : 1;
-  if (walkTarget !== null && Math.abs(walkTarget - myX) > 0.5) return walkTarget > myX ? 1 : -1;
-  return 0;
+// Le vecteur de marche (pixels), d'apres les touches tenues ou le clic
+function walkVector() {
+  const kx = (keysHeld.right ? 1 : 0) - (keysHeld.left ? 1 : 0);
+  const ky = (keysHeld.down ? 1 : 0) - (keysHeld.up ? 1 : 0);
+  if (kx || ky) return { vx: kx, vy: ky, keys: true };
+  if (walkTarget) {
+    const { dx, dy } = gapPx(walkTarget, { x: myX, y: myY });
+    if (Math.hypot(dx, dy) > 2) return { vx: dx, vy: dy, keys: false, left: Math.hypot(dx, dy) };
+  }
+  return null;
+}
+
+function dirOf(vx, vy) {
+  if (Math.abs(vy) > Math.abs(vx)) return vy < 0 ? 3 : 0;
+  return vx < 0 ? 1 : 2;
 }
 
 function walkFrame(now) {
@@ -1559,22 +1637,24 @@ function walkFrame(now) {
   if (!myRoom || myX === null) return;
   const dt = Math.min(0.1, (now - (walkLast || now)) / 1000);
   walkLast = now;
-  const dir = walkDirection();
-  if (dir === 0) {
+  const v = walkVector();
+  if (!v) {
     stopWalking();
     return;
   }
-  let dx = dir * WALK_SPEED * dt;
-  if (walkTarget !== null && !keysHeld.left && !keysHeld.right) {
-    const left = walkTarget - myX;
-    if (Math.abs(dx) > Math.abs(left)) dx = left;
-  }
-  const next = stepX(myX, dx);
-  const blocked = Math.abs(next - myX) < 0.001 && dt > 0;
-  myX = next;
-  myDir = dir < 0 ? 1 : 2;
+  const len = Math.hypot(v.vx, v.vy);
+  let step = WALK_PX * dt;
+  if (!v.keys) step = Math.min(step, v.left);
+  const g = sceneGeom(myScene());
+  const dx = ((v.vx / len) * step / g.w) * 100;
+  const dy = ((v.vy / len) * step / (g.bottom - g.top)) * 100;
+  const next = stepTo(dx, dy);
+  const blocked = next.x === myX && next.y === myY && dt > 0;
+  myX = next.x;
+  myY = next.y;
+  myDir = dirOf(v.vx, v.vy);
   myWalking = !blocked;
-  if (blocked && walkTarget !== null && !keysHeld.left && !keysHeld.right) {
+  if (blocked && !v.keys) {
     stopWalking(); // quelqu'un est sur le chemin
     return;
   }
@@ -1593,7 +1673,7 @@ function stopWalking() {
   if (walkRaf) cancelAnimationFrame(walkRaf);
   walkRaf = null;
   walkTarget = null;
-  keysHeld.left = keysHeld.right = false;
+  keysHeld.left = keysHeld.right = keysHeld.up = keysHeld.down = false;
   myWalking = false;
   publishRoomX(true); // la place finale part tout de suite
   updateScenes();
@@ -1604,19 +1684,25 @@ function typingInField(e) {
   return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 }
 
+// Fleches, ZQSD (AZERTY) ou WASD (QWERTY)
+const MOVE_KEYS = {
+  arrowleft: "left", arrowright: "right", arrowup: "up", arrowdown: "down",
+  q: "left", a: "left", d: "right", z: "up", w: "up", s: "down",
+};
+
 document.addEventListener("keydown", (e) => {
   if (Noel.active && !typingInField(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const text = Noel.onKey(e);
     if (text) sendEmote(text);
   }
   if (!myRoom || myX === null || typingInField(e)) return;
-  if (e.key === "ArrowDown") {
-    e.preventDefault();
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Shift") {
     if (!e.repeat) { stopWalking(); setGuard(true); }
     return;
   }
   if (e.key === "k" || e.key === "K") {
-    if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) throwBomb();
+    if (!e.repeat) throwBomb();
     return;
   }
   if (e.key === " ") {
@@ -1624,7 +1710,7 @@ document.addEventListener("keydown", (e) => {
     if (!e.repeat) jump();
     return;
   }
-  const key = e.key === "ArrowLeft" ? "left" : e.key === "ArrowRight" ? "right" : null;
+  const key = MOVE_KEYS[e.key.toLowerCase()];
   if (!key) return;
   e.preventDefault();
   walkTarget = null;
@@ -1632,30 +1718,30 @@ document.addEventListener("keydown", (e) => {
   startWalking();
 });
 document.addEventListener("keyup", (e) => {
-  if (e.key === "ArrowLeft") keysHeld.left = false;
-  if (e.key === "ArrowRight") keysHeld.right = false;
-  if (e.key === "ArrowDown") setGuard(false);
+  const key = MOVE_KEYS[(e.key || "").toLowerCase()];
+  if (key) keysHeld[key] = false;
+  if (e.key === "Shift") setGuard(false);
 });
-window.addEventListener("blur", () => { keysHeld.left = keysHeld.right = false; setGuard(false); });
+window.addEventListener("blur", () => {
+  keysHeld.left = keysHeld.right = keysHeld.up = keysHeld.down = false;
+  setGuard(false);
+});
 
-// La bande d'un salon : gardee d'un rendu a l'autre (renderRooms refait les
-// cartes, la bande est juste deplacee) pour que les personnages glissent.
+// La piece d'un salon : gardee d'un rendu a l'autre (renderRooms refait les
+// cartes, la piece est juste deplacee) pour que les personnages glissent.
 function sceneFor(roomId, members, rank) {
   let scene = scenes.get(roomId);
   if (!scene) {
     const el = document.createElement("div");
     el.className = "room-scene opening";
     setTimeout(() => el.classList.remove("opening"), 400);
-    const floor = document.createElement("div");
-    floor.className = "room-scene-floor";
-    el.appendChild(floor);
-    scene = { el, floor, chars: new Map() };
+    scene = { el, chars: new Map() };
     el.addEventListener("click", (e) => onSceneClick(roomId, e));
     scenes.set(roomId, scene);
   }
   scene.el.classList.toggle("mine", !!myRoom && myRoom.id === roomId);
   scene.el.title = myRoom && myRoom.id === roomId
-    ? "Clique pour t'y deplacer, ou fleches gauche / droite"
+    ? "Clique pour t'y deplacer, ou fleches / ZQSD"
     : "Clique pour rejoindre ce salon";
   const keep = new Set(members);
   scene.chars.forEach((c, id) => {
@@ -1671,7 +1757,7 @@ function sceneFor(roomId, members, rank) {
     }
     refreshCharacterLabel(c, id);
   });
-  // Noel : l'atelier (cheminee avec une chaussette par personne, sapin...)
+  // Noel : la piece (cheminee avec une chaussette par personne, sapin...)
   if (Noel.active) Noel.decorateScene(scene, roomId, rank || 0, members.map(nameOf));
   updateScene(scene);
   ensureSceneTimer();
@@ -1694,13 +1780,19 @@ function makeCharacter(id) {
   const canvas = document.createElement("canvas");
   canvas.className = "scene-sprite";
   const meta = charMeta();
-  canvas.width = meta.frameW + 2 * SPRITE_PAD_X;  // de la place pour le bureau
+  canvas.width = meta.frameW + 2 * SPRITE_PAD_X;  // de la place pour danser
   canvas.height = meta.frameH + SPRITE_PAD_Y;
+  canvas.style.width = `${canvas.width * SPRITE_SCALE}px`;
+  canvas.style.height = `${canvas.height * SPRITE_SCALE}px`;
   el.appendChild(canvas);
-  const wall = document.createElement("span");    // fleche du bas : il se protege
+  const wall = document.createElement("span");    // Maj : il se protege
   wall.className = "snow-wall";
   el.appendChild(wall);
-  const c = { id, el, label, canvas, x: null, dir: 0, movingUntil: 0, drawn: "", costume: -1 };
+  const h = World.fnv1a("danse:" + id);
+  const c = {
+    id, el, label, canvas, x: null, y: null, dir: 0, movingUntil: 0, drawn: "", costume: -1,
+    dance: h % DANCES.length, tempo: 150 + (h >> 4) % 90, phase: (h >> 8) % 1000,
+  };
   if (id !== myId) {
     // Au survol, ou au toucher sur mobile : Wizz, et une boule de neige
     // lancee sur lui (le seul moyen d'en lancer sans clavier)
@@ -1729,7 +1821,8 @@ function refreshCharacterLabel(c, id) {
   const me = id === myId;
   const u = me ? { status: myStatus, muted: isMuted, avatar: myAvatar } : allUsers[id] || {};
   c.label.textContent = me ? myName : nameOf(id);
-  c.el.classList.toggle("busy", isBusyUser(u));
+  c.busy = isBusyUser(u);
+  c.el.classList.toggle("busy", c.busy);
   c.el.classList.toggle("muted", u.muted === true);
   if (u.muted === true) {
     const mic = document.createElement("span");
@@ -1761,15 +1854,20 @@ function updateScene(scene) {
   const now = performance.now();
   scene.chars.forEach((c, id) => {
     const me = id === myId;
-    const x = me ? (myX === null ? 50 : myX) : remoteX(id);
-    if (!me && c.x !== null && Math.abs(x - c.x) > 0.05) {
-      c.dir = x < c.x ? 1 : 2;
+    const p = me && myX !== null ? { x: myX, y: myY } : { x: remoteX(id), y: remoteY(id) };
+    if (!me && c.x !== null && (Math.abs(p.x - c.x) > 0.05 || Math.abs(p.y - c.y) > 0.05)) {
+      const g = sceneGeom(scene);
+      c.dir = dirOf(((p.x - c.x) / 100) * g.w, ((p.y - c.y) / 100) * (g.bottom - g.top));
       c.movingUntil = now + REMOTE_MOVE_MS;
     }
-    if (c.x !== x) c.el.style.left = `${x}%`;
-    c.x = x;
+    const f = feetPx(scene, p.x, p.y);
+    if (c.x !== p.x) c.el.style.left = `${p.x}%`;
+    c.el.style.top = `${Math.round(f.top)}px`;
+    c.el.style.zIndex = String(2 + Math.round(p.y)); // devant = par-dessus
+    c.x = p.x;
+    c.y = p.y;
     if (me) {
-      c.dir = myWalking ? myDir : 0;
+      c.dir = myDir;
       c.movingUntil = myWalking ? now + REMOTE_MOVE_MS : 0;
     }
     c.el.classList.toggle("guarding", isGuarding(id));
@@ -1777,38 +1875,54 @@ function updateScene(scene) {
   });
 }
 
-// Marche : le cycle de world.js. A l'arret : assis a un bureau, face a nous,
-// derriere son ordinateur portable, et il tape (les mains montent et descendent).
+// A l'arret, chacun danse : une suite de pas [direction, frame, dx, dy],
+// tiree de son id (meme danse chez tout le monde), a son propre tempo.
+const DANCES = [
+  // sautille sur place
+  [[0, 1, 0, 0], [0, 0, 0, -2], [0, 2, 0, 0], [0, 0, 0, -2]],
+  // se dandine de gauche a droite
+  [[1, 0, -1, 0], [1, 1, -2, -1], [1, 0, -1, 0], [0, 0, 0, 0], [2, 0, 1, 0], [2, 2, 2, -1], [2, 0, 1, 0], [0, 0, 0, 0]],
+  // toupie
+  [[0, 0, 0, 0], [2, 0, 0, -1], [3, 0, 0, 0], [1, 0, 0, -1]],
+  // le twist, puis un petit saut
+  [[0, 1, -1, 0], [0, 2, 1, 0], [0, 1, -1, 0], [0, 2, 1, 0], [0, 0, 0, -1], [0, 0, 0, -3], [0, 0, 0, -1], [0, 0, 0, 0]],
+  // moonwalk
+  [[1, 1, 1, 0], [1, 2, 2, 0], [1, 1, 2, 0], [1, 0, 1, 0], [2, 1, -1, 0], [2, 2, -2, 0], [2, 1, -2, 0], [2, 0, -1, 0]],
+  // headbang : il plonge en avant
+  [[0, 0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 0], [0, 0, 0, 1], [0, 1, 0, -1], [0, 2, 0, -1]],
+  // la chenille : un tour sur lui-meme en sautant
+  [[0, 0, 0, -2], [2, 1, 1, 0], [3, 0, 0, -2], [1, 2, -1, 0]],
+];
+
 function drawCharacterFrame(c, now) {
   const meta = charMeta();
   const walking = now < c.movingUntil;
   const jumping = now < (c.jumpUntil || 0);
-  const moving = walking || jumping; // en saut, debout : il quitte son bureau
   const cycle = meta.walkCycle || [1, 0, 2, 0];
-  const frame = walking ? cycle[Math.floor(now / (1000 / (meta.fps || 8))) % cycle.length] : jumping ? 1 : 0;
-  const dir = walking ? c.dir : 0;
-  const typing = moving ? -1 : Math.floor(now / TYPING_MS) % 2;
-  const glow = !moving && c.speaking && c.costume >= 0 ? 1 : 0; // le nez du renne
-  const key = `${c.variant}:${c.costume}:${dir}:${frame}:${typing}:${glow}`;
+  let dir = c.dir, frame = 0, dx = 0, dy = 0;
+  if (walking) {
+    frame = cycle[Math.floor(now / (1000 / (meta.fps || 8))) % cycle.length];
+  } else if (jumping) {
+    frame = 1;
+  } else if (c.busy || c.el.classList.contains("guarding") || reducedMotion()) {
+    dir = 0; // Occupe : il ne danse pas, il travaille
+  } else {
+    const steps = DANCES[c.dance];
+    [dir, frame, dx, dy] = steps[Math.floor((now + c.phase) / c.tempo) % steps.length];
+  }
+  const glow = dir === 0 && c.speaking && c.costume >= 0 ? 1 : 0; // le nez du renne
+  const key = `${c.variant}:${c.costume}:${dir}:${frame}:${dx}:${dy}:${glow}`;
   if (key === c.drawn) return;
   c.drawn = key;
   const ctx = c.canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
-  if (moving) {
-    drawSprite(ctx, c, dir, frame, SPRITE_PAD_X, SPRITE_PAD_Y);
-    return;
-  }
-  // Assis : un pixel plus bas que debout
-  drawSprite(ctx, c, 0, 0, SPRITE_PAD_X, SPRITE_PAD_Y + 1);
-  if (Noel.active) {
-    // A Noel, le bureau devient un etabli de lutin : chacun fabrique un jouet
-    if (glow) Noel.drawGlow(ctx, c.costume, SPRITE_PAD_X, SPRITE_PAD_Y + 1, 1);
-    const hands = c.costume >= 0 ? Noel.handsColor(c.costume) : variantSkin(c.variant);
-    Noel.drawBench(ctx, c.canvas.width, c.canvas.height, typing, World.fnv1a(String(c.id)), hands, now);
-    return;
-  }
-  drawDesk(ctx, c, typing);
+  drawSprite(ctx, c, dir, frame, SPRITE_PAD_X + dx, SPRITE_PAD_Y + dy);
+  if (glow) Noel.drawGlow(ctx, c.costume, SPRITE_PAD_X + dx, SPRITE_PAD_Y + dy, 1);
+}
+
+function reducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 // Les costumes de Noel (24x28) sont plus grands que les personnages de tous
@@ -1823,51 +1937,38 @@ function drawSprite(ctx, c, dir, frame, dx, dy) {
   World.drawFrame(ctx, c.variant, dir, frame, dx + Math.floor((big.frameW - small.frameW) / 2), dy + big.frameH - small.frameH);
 }
 
-function variantSkin(variant) {
-  const variants = World.characterMeta().variants || [];
-  return (variants[variant % (variants.length || 1)] || {}).skin || "#f1c27d";
-}
-
-// Le bureau et le portable, en pixels du sprite (16x20, decale de SPRITE_PAD_X)
-function drawDesk(ctx, c, typing) {
-  const meta = World.characterMeta();
-  const w = c.canvas.width, h = c.canvas.height, x0 = SPRITE_PAD_X;
-  const variants = meta.variants || [];
-  const skin = (variants[c.variant % (variants.length || 1)] || {}).skin || "#f1c27d";
-  const px = (color, x, y, pw = 1, ph = 1) => { ctx.fillStyle = color; ctx.fillRect(x, y, pw, ph); };
-  // Mains sur le clavier, de chaque cote de l'ecran : elles alternent
-  px(skin, x0 + 2, h - 8 - typing, 2, 2);
-  px(skin, x0 + 12, h - 7 - (1 - typing), 2, 2);
-  // Dos de l'ecran (on voit le capot), avec un logo
-  px("#78716c", x0 + 3, h - 10, 10, 4);
-  px("#a8a29e", x0 + 4, h - 9, 8, 3);
-  px("#f5f5f4", x0 + 7, h - 9, 2, 2);
-  // Plateau puis facade du bureau, qui cache les jambes
-  px("#b45309", 0, h - 6, w, 2);
-  px("#92400e", 1, h - 4, w - 2, 4);
-  px("#78350f", 2, h - 3, w - 4, 1);
-}
-
-// Pas de marche, frappe au clavier et "il parle" : quelques images par seconde suffisent
+// Pas de marche, danses et "il parle" : quelques images par seconde suffisent
 function ensureSceneTimer() {
   if (sceneTimer) return;
   sceneTimer = setInterval(() => {
     const now = performance.now();
     scenes.forEach((scene, roomId) => {
       const mine = !!myRoom && myRoom.id === roomId;
+      // La piece a change de taille (ouverture, fenetre redimensionnee) : on
+      // replace tout le monde, les places etant en 0..100
+      const w = scene.el.clientWidth, h = scene.el.clientHeight;
+      if (w !== scene.lastW || h !== scene.lastH) {
+        scene.lastW = w;
+        scene.lastH = h;
+        updateScene(scene);
+      }
       scene.chars.forEach((c, id) => {
         const talking = mine && (id === myId || connections[id]) && speakingLevel(id) > SPEAKING_LEVEL;
         c.speaking = !!talking;
         c.el.classList.toggle("speaking", !!talking);
         drawCharacterFrame(c, now);
+        // De temps en temps, une note de musique au-dessus de ceux qui dansent
+        if (Noel.active && !c.busy && now >= c.movingUntil && Math.random() < 0.006) {
+          Noel.note(scene.el, c.x, scene.el.clientHeight - feetPx(scene, c.x, c.y).top + 70);
+        }
       });
     });
     if (Noel.active) Noel.tick(scenes, now);
   }, 1000 / 12);
 }
 
-// Clic dans la bande : dans mon salon on y marche, sur quelqu'un on lui
-// propose un wizz ; dans un autre salon, on le rejoint (comme le bouton).
+// Clic dans la piece : dans mon salon on y marche, sur quelqu'un on lui
+// propose un wizz ou une boule de neige ; dans un autre salon, on le rejoint.
 function onSceneClick(roomId, e) {
   const charEl = e.target.closest(".scene-char");
   if (charEl && charEl.classList.contains("me")) {
@@ -1887,12 +1988,17 @@ function onSceneClick(roomId, e) {
     return;
   }
   if (myX === null) return;
-  const rect = scenes.get(roomId).el.getBoundingClientRect();
-  walkTarget = clampX(((e.clientX - rect.left) / rect.width) * 100);
+  const scene = scenes.get(roomId);
+  const rect = scene.el.getBoundingClientRect();
+  const g = sceneGeom(scene);
+  walkTarget = {
+    x: clampX(((e.clientX - rect.left) / rect.width) * 100),
+    y: clampY(((e.clientY - rect.top - g.top) / (g.bottom - g.top)) * 100),
+  };
   startWalking();
 }
 
-// Toucher son propre personnage (pensé pour le mobile, sans clavier) :
+// Toucher son propre personnage (pense pour le mobile, sans clavier) :
 // une boule arrive ("!") -> le mur de neige se leve ; deux touchers rapides
 // -> il saute (pour esquiver) ; un seul -> la garde-robe de Noel.
 const DOUBLE_TAP_MS = 280;
@@ -1931,24 +2037,28 @@ function shakeCharacter(id) {
 }
 
 // ---- Saut ----
-// Espace : mon personnage se leve et saute. Publie dans users/{id}/jump pour
-// que tout le monde le voie. En marchant, ou tourne vers quelqu'un, c'est un
-// bond vers l'avant qui passe par-dessus les gens : on retombe sur la
-// premiere place libre derriere eux. Pas de place : on saute sur place.
+// Espace : mon personnage saute. Publie dans users/{id}/jump pour que tout le
+// monde le voie. En marchant, ou tourne vers quelqu'un juste devant, c'est un
+// bond qui passe par-dessus : on retombe sur la premiere place libre derriere.
+// Pas de place : on saute sur place (ca suffit pour esquiver une boule).
 const JUMP_MS = 480;
-const JUMP_DIST = 2 * SCENE_GAP + 2;   // assez pour enjamber quelqu'un colle a soi
 const jumpSeen = {};           // id -> dernier saut observe
 let lastJumpAt = 0;
 let leap = null;               // bond en cours : { from, to, start }
 
-// Premiere place libre a partir de x en avancant dans dir, ou null
-function landingSpot(x, dir) {
-  const others = othersInMyRoom().sort((a, b) => dir * (a - b));
-  let spot = x;
-  others.forEach((o) => {
-    if (Math.abs(o - spot) < SCENE_GAP) spot = o + dir * SCENE_GAP;
-  });
-  return clampX(spot) === spot ? spot : null;
+const DIR_VEC = { 0: [0, 1], 1: [-1, 0], 2: [1, 0], 3: [0, -1] };
+
+// Premiere place libre en avancant de (ux, uy) (pixels, vecteur unitaire)
+// a partir d'une distance de depart, ou null
+function landingSpot(ux, uy, startPx) {
+  const g = sceneGeom(myScene());
+  const others = othersInMyRoom();
+  for (let d = startPx; d <= startPx + 80; d += 4) {
+    const p = { x: myX + ((ux * d) / g.w) * 100, y: myY + ((uy * d) / (g.bottom - g.top)) * 100 };
+    if (clampX(p.x) !== p.x || clampY(p.y) !== p.y) return null;
+    if (others.every((o) => !overlaps(p, o))) return p;
+  }
+  return null;
 }
 
 function jump() {
@@ -1956,18 +2066,29 @@ function jump() {
   if (Date.now() - lastJumpAt < JUMP_MS) return;
   setGuard(false);
   lastJumpAt = Date.now();
-  // En marchant on bondit toujours ; a l'arret, seulement si quelqu'un est
-  // juste devant (sinon on saute sur place)
-  const facing = myDir === 1 ? -1 : myDir === 2 ? 1 : 0;
-  const blocker = facing && othersInMyRoom().some((o) => facing * (o - myX) > 0 && facing * (o - myX) <= SCENE_GAP + 3);
-  const dir = walkDirection() || (blocker ? facing : 0);
-  const to = dir ? landingSpot(clampX(myX + dir * JUMP_DIST), dir) : null;
-  if (to !== null && Math.abs(to - myX) > 0.5) {
+  const v = walkVector();
+  let ux = 0, uy = 0;
+  if (v) {
+    const len = Math.hypot(v.vx, v.vy);
+    ux = v.vx / len; uy = v.vy / len;
+  } else {
+    // A l'arret : on bondit seulement si quelqu'un est juste devant
+    const [fx, fy] = DIR_VEC[myDir];
+    const blocker = othersInMyRoom().some((o) => {
+      const { dx, dy } = gapPx(o, { x: myX, y: myY });
+      const ahead = fx ? dx * fx : dy * fy;
+      const side = fx ? Math.abs(dy) : Math.abs(dx);
+      return ahead > 0 && ahead <= (fx ? CHAR_W : CHAR_D) + 14 && side < (fx ? CHAR_D : CHAR_W);
+    });
+    if (blocker) { ux = fx; uy = fy; }
+  }
+  const to = ux || uy ? landingSpot(ux, uy, Math.abs(ux) * (CHAR_W * 2 + 6) + Math.abs(uy) * (CHAR_D * 2 + 6)) : null;
+  if (to) {
     if (walkRaf) cancelAnimationFrame(walkRaf); // le bond prend la main, les touches restent tenues
     walkRaf = null;
     walkTarget = null;
-    myDir = dir < 0 ? 1 : 2;
-    leap = { from: myX, to, start: performance.now() };
+    myDir = dirOf(ux, uy);
+    leap = { from: { x: myX, y: myY }, to, start: performance.now() };
     requestAnimationFrame(leapFrame);
   }
   db.ref(`users/${myId}/jump`).set(firebase.database.ServerValue.TIMESTAMP);
@@ -1978,12 +2099,13 @@ function leapFrame(now) {
   if (!leap) return;
   if (!myRoom || myX === null) { leap = null; return; }
   const t = Math.min(1, (now - leap.start) / JUMP_MS);
-  myX = leap.from + (leap.to - leap.from) * t;
+  myX = leap.from.x + (leap.to.x - leap.from.x) * t;
+  myY = leap.from.y + (leap.to.y - leap.from.y) * t;
   publishRoomX(t === 1);
   updateScenes();
   if (t < 1) { requestAnimationFrame(leapFrame); return; }
   leap = null;
-  if (walkDirection()) startWalking(); // fleche toujours tenue : on repart en marchant
+  if (walkVector()) startWalking(); // touche toujours tenue : on repart en marchant
 }
 
 function jumpCharacter(id) {
@@ -2000,11 +2122,11 @@ function jumpCharacter(id) {
 }
 
 // ---- Se proteger ----
-// Fleche du bas (tenue) : mon personnage s'accroupit derriere un mur de neige
-// et les bombes s'y ecrasent. Deux secondes et demie au plus, puis un court
-// temps de recharge : on ne peut pas rester a l'abri indefiniment. Publie
-// dans users/{id}/guard pour que tout le monde voie le mur (et que la bombe
-// s'y ecrase chez tout le monde).
+// Maj (tenue) : mon personnage s'accroupit derriere un mur de neige et les
+// bombes s'y ecrasent. Deux secondes et demie au plus, puis un court temps de
+// recharge : on ne peut pas rester a l'abri indefiniment. Publie dans
+// users/{id}/guard pour que tout le monde voie le mur (et que la bombe s'y
+// ecrase chez tout le monde).
 const GUARD_MAX_MS = 2500;
 const GUARD_COOLDOWN_MS = 900;
 let guardOn = false;
@@ -2069,20 +2191,20 @@ function setCostume(key) {
 // s'ecrase sur le mur) ; c'est la cible qui decide si elle est touchee, et
 // qui se fait wizzer elle-meme. A Noel, ce sont des boules de neige.
 const BOMB_COOLDOWN_MS = 700;
-const BOMB_HAND_Y = Noel.active ? 34 : 30;  // depart : a hauteur de main (px depuis le bas de la bande)
-const BOMB_HEAD_Y = Noel.active ? 60 : 52;  // arrivee : sur la tete
-const BOMB_FLOOR_Y = 8;        // personne en face : elle s'ecrase au sol
-const BOMB_WALL_Y = 26;        // cible a l'abri : sur le haut du mur
-const BOMB_MISS_DIST = 22;
+const BOMB_HAND_H = Noel.active ? 30 : 24;  // depart : a hauteur de main (px au-dessus des pieds)
+const BOMB_HEAD_H = Noel.active ? 56 : 42;  // arrivee : sur la tete
+const BOMB_WALL_H = 24;                     // cible a l'abri : sur le haut du mur
+const BOMB_MISS_PX = 150;                   // personne devant : elle s'ecrase au sol, a cette distance
 const bombSeen = {};           // id -> dernier ts de lancer observe
 const bombHitAt = {};          // lanceur -> dernier wizz recu de lui par une bombe
 let lastBombAt = 0;
 
-function nearestTo(x, ids) {
-  let best = null;
+function nearestTo(p, ids) {
+  let best = null, bestD = Infinity;
   ids.forEach((id) => {
-    const o = { id, x: remoteX(id) };
-    if (!best || Math.abs(o.x - x) < Math.abs(best.x - x)) best = o;
+    const o = { id, x: remoteX(id), y: remoteY(id) };
+    const d = distPx(p, o);
+    if (d < bestD) { bestD = d; best = o; }
   });
   return best;
 }
@@ -2102,17 +2224,22 @@ function roomBelow() {
   return below;
 }
 
-// Dans mon salon : le plus proche devant moi, sinon le plus proche tout court.
-// Seul : le plus proche de ma place dans le salon d'en dessous.
+// Dans mon salon : le plus proche devant moi (du cote ou je regarde), sinon
+// le plus proche tout court. Seul : le plus proche de ma place dans le salon
+// d'en dessous.
 function bombTarget() {
+  const me = { x: myX, y: myY };
   const peers = roomPeers();
   if (peers.length) {
-    const ahead = peers.filter((id) => myDir === 1 ? remoteX(id) < myX : myDir === 2 ? remoteX(id) > myX : true);
-    return { room: myRoom.id, ...nearestTo(myX, ahead.length ? ahead : peers) };
+    const ahead = peers.filter((id) => {
+      const o = { x: remoteX(id), y: remoteY(id) };
+      return myDir === 1 ? o.x < myX : myDir === 2 ? o.x > myX : myDir === 3 ? o.y < myY : o.y > myY;
+    });
+    return { room: myRoom.id, ...nearestTo(me, ahead.length ? ahead : peers) };
   }
   const below = roomBelow();
   if (!below) return null;
-  return { room: below.roomId, ...nearestTo(myX, [...below.scene.chars.keys()]) };
+  return { room: below.roomId, ...nearestTo(me, [...below.scene.chars.keys()]) };
 }
 
 // Sans argument (touche K) : la cible est choisie comme decrit plus haut.
@@ -2124,30 +2251,47 @@ function throwBomb(targetId) {
   if (typeof targetId === "string") {
     const room = roomIdOf(allUsers[targetId]);
     if (!room || !scenes.has(room)) return;
-    target = { room, id: targetId, x: remoteX(targetId) };
-    myDir = target.room !== myRoom.id ? myDir : target.x < myX ? 1 : 2; // il se tourne vers lui
+    target = { room, id: targetId, x: remoteX(targetId), y: remoteY(targetId) };
   } else {
     target = bombTarget();
   }
+  if (target && target.room === myRoom.id) {
+    const { dx, dy } = gapPx(target, { x: myX, y: myY });
+    myDir = dirOf(dx, dy); // il se tourne vers sa cible
+  }
   lastBombAt = Date.now();
+  const round = (v) => Math.round(v * 10) / 10;
+  let miss = null;
+  if (!target) {
+    // Personne a viser : elle tombe par terre devant lui
+    const [ux, uy] = DIR_VEC[myDir];
+    const g = sceneGeom(myScene());
+    miss = {
+      x: clampX(myX + ((ux * BOMB_MISS_PX) / g.w) * 100),
+      y: clampY(myY + ((uy * BOMB_MISS_PX * 0.5) / (g.bottom - g.top)) * 100),
+    };
+  }
   const bomb = {
     room: target ? target.room : myRoom.id,
-    from: Math.round(myX * 10) / 10,
-    to: target ? Math.round(target.x * 10) / 10 : clampX(myX + (myDir === 1 ? -1 : 1) * BOMB_MISS_DIST),
+    from: round(myX), fromY: round(myY),
+    to: round(target ? target.x : miss.x), toY: round(target ? target.y : miss.y),
     target: target ? target.id : null,
     ts: firebase.database.ServerValue.TIMESTAMP,
   };
   db.ref(`users/${myId}/bomb`).set(bomb);
+  updateScenes();
   animateBomb(myRoom.id, myId, bomb, true);
 }
 
 // La bombe vole au-dessus de la page (position fixe) : elle peut passer d'une
-// bande a l'autre. Les deux extremites sont recalculees a chaque image, au cas
+// piece a l'autre. Les deux extremites sont recalculees a chaque image, au cas
 // ou la page defile.
 function animateBomb(roomId, throwerId, bomb, mine) {
   const fromScene = scenes.get(roomId);
   const toScene = scenes.get(bomb.room || roomId);
   if (!fromScene || !toScene || typeof bomb.from !== "number" || typeof bomb.to !== "number") return;
+  const fromY = typeof bomb.fromY === "number" ? bomb.fromY : 50;
+  const toY = typeof bomb.toY === "number" ? bomb.toY : 50;
   const thrower = fromScene.chars.get(throwerId);
   if (thrower) {
     thrower.el.classList.remove("throwing");
@@ -2156,34 +2300,38 @@ function animateBomb(roomId, throwerId, bomb, mine) {
     setTimeout(() => thrower.el.classList.remove("throwing"), 300);
   }
   const hit = !!bomb.target && toScene.chars.has(bomb.target);
-  const y1 = hit ? BOMB_HEAD_Y : BOMB_FLOOR_Y;
   // Elle arrive sur moi : un "!" au-dessus de ma tete, le temps de sauter ou de me proteger
   const targetChar = hit ? toScene.chars.get(bomb.target) : null;
   if (targetChar && bomb.target === myId) targetChar.el.classList.add("incoming");
-  const point = (scene, x, y) => {
+  // La cible a pu bouger depuis le lancer : on vise la ou elle est
+  const aim = () => (hit ? { x: targetChar.x ?? bomb.to, y: targetChar.y ?? toY } : { x: bomb.to, y: toY });
+  const point = (scene, x, y, above) => {
     const r = scene.el.getBoundingClientRect();
-    return { x: r.left + (x / 100) * r.width, y: r.bottom - y };
+    const f = feetPx(scene, x, y);
+    return { x: r.left + f.left, y: r.top + f.top - above };
   };
-  const p0 = point(fromScene, bomb.from, BOMB_HAND_Y), p1 = point(toScene, bomb.to, y1);
+  const p0 = point(fromScene, bomb.from, fromY, BOMB_HAND_H);
+  const p1 = point(toScene, aim().x, aim().y, hit ? BOMB_HEAD_H : 0);
   const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
   const duration = Math.min(1300, 420 + dist * 1.6);
   // Vers le bas, un petit saut suffit ; a plat, un vrai arc
-  const peak = p1.y > p0.y + 20 ? 30 : Math.min(70, 28 + dist * 0.25);
+  const peak = p1.y > p0.y + 60 ? 30 : Math.min(80, 30 + dist * 0.25);
   const el = document.createElement("div");
   el.className = Noel.active ? "snowball" : "water-bomb";
   document.body.appendChild(el);
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = reducedMotion();
   const spin = bomb.to >= bomb.from ? 1 : -1;
   const start = performance.now();
   const frame = (now) => {
-    // Une bande a disparu (salon vide, on est parti) : la bombe aussi
+    // Une piece a disparu (salon vide, on est parti) : la bombe aussi
     if (!fromScene.el.isConnected || !toScene.el.isConnected) {
       el.remove();
       if (targetChar) targetChar.el.classList.remove("incoming");
       return;
     }
     const t = Math.min(1, (now - start) / duration);
-    const a = point(fromScene, bomb.from, BOMB_HAND_Y), b = point(toScene, bomb.to, y1);
+    const at = aim();
+    const a = point(fromScene, bomb.from, fromY, BOMB_HAND_H), b = point(toScene, at.x, at.y, hit ? BOMB_HEAD_H : 0);
     // Monte puis retombe : a la fin elle descend sur la tete de la cible
     const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t - 4 * peak * t * (1 - t);
     el.style.left = `${x}px`;
@@ -2194,9 +2342,9 @@ function animateBomb(roomId, throwerId, bomb, mine) {
     el.remove();
     if (targetChar) targetChar.el.classList.remove("incoming");
     const outcome = hit ? bombOutcome(toScene, bomb.target) : "miss";
-    if (outcome === "dodged") splashBomb(toScene, bomb.to, BOMB_FLOOR_Y, "dodged");
-    else if (outcome === "blocked") splashBomb(toScene, bomb.to, BOMB_WALL_Y, "blocked");
-    else splashBomb(toScene, bomb.to, y1, outcome === "miss" ? "floor" : "");
+    if (outcome === "dodged") splashBomb(toScene, at.x, at.y, 0, "dodged");
+    else if (outcome === "blocked") splashBomb(toScene, at.x, at.y, BOMB_WALL_H, "blocked");
+    else splashBomb(toScene, at.x, at.y, hit ? BOMB_HEAD_H : 0, outcome === "miss" ? "floor" : "");
     if (Noel.active && (mine || bomb.target === myId)) playSound("pof");
     if (outcome !== "hit") return;
     soakCharacter(toScene, bomb.target);
@@ -2227,12 +2375,14 @@ function hitByBomb(fromId) {
   if (navigator.vibrate) { try { navigator.vibrate([120, 60, 240]); } catch (e) { /* ignore */ } }
 }
 
-function splashBomb(scene, x, y, kind) {
-  if (Noel.active) { Noel.snowSplash(scene.el, x, y, kind); return; }
+// L'eclaboussure, aux pieds de (x, y) et "above" pixels plus haut
+function splashBomb(scene, x, y, above, kind) {
+  const bottom = Math.round(scene.el.clientHeight - feetPx(scene, x, y).top + above);
+  if (Noel.active) { Noel.snowSplash(scene.el, x, bottom, kind); return; }
   const el = document.createElement("div");
   el.className = "water-splash";
   el.style.left = `${x}%`;
-  el.style.bottom = `${y}px`;
+  el.style.bottom = `${bottom}px`;
   // Gouttes arc-en-ciel, comme le ballon : une teinte par goutte, depart au hasard
   const hue0 = Math.random() * 360;
   el.style.setProperty("--ring", `hsl(${Math.round(hue0)} 100% 55%)`);
@@ -2271,7 +2421,7 @@ function updateGroupStatus() {
   groupStatusEl.textContent = (others.length
     ? `${myRoom.name} : avec ${others.join(", ")}` + (isMuted ? " (micro coupe, clique sur le micro pour parler)" : "")
     : `${myRoom.name} : seul(e) pour l'instant`) +
-    ` · fleches ← → pour bouger, espace pour sauter, K pour une ${Noel.active ? "boule de neige" : "bombe a eau"}, ↓ pour te proteger`;
+    ` · fleches ou ZQSD pour bouger, espace pour sauter, K pour une ${Noel.active ? "boule de neige" : "bombe a eau"}, Maj pour te proteger`;
   groupStatusEl.classList.toggle("active", others.length > 0);
 }
 
