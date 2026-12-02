@@ -90,7 +90,7 @@ let micProcessing = null; // chaine de nettoyage { stream, destroy }
 let isMuted = true;       // on arrive micro coupe ; le flux envoye est alors silentStream()
 let silentAudioStream = null; // piste muette envoyee aux pairs tant que le micro est coupe
 let connections = {}; // peerId → MediaConnection
-const APP_VERSION = "salons-16";
+const APP_VERSION = "salons-17";
 const PEER_MAX_RECONNECT = 8;
 const RESYNC_INTERVAL_MS = 5000;
 let resyncTimer = null;
@@ -1791,7 +1791,7 @@ function makeCharacter(id) {
   const h = World.fnv1a("danse:" + id);
   const c = {
     id, el, label, canvas, x: null, y: null, dir: 0, movingUntil: 0, drawn: "", costume: -1,
-    idleSeed: h, phase: (h >> 8) % 5000,
+    idleSeed: h, phase: (h >>> 8) % 5000, // >>> : h depasse 2^31, >> le rendrait negatif
   };
   if (id !== myId) {
     // Au survol, ou au toucher sur mobile : Wizz, et une boule de neige
@@ -1927,7 +1927,9 @@ function drawCharacterFrame(c, now) {
     dir = 0; // Occupe : il ne bouge pas, il travaille
   } else {
     const idle = idleFor(c);
-    [dir, frame, dx, dy] = idle.steps[Math.floor((now + c.phase) / idle.tempo) % idle.steps.length];
+    const n = idle.steps.length;
+    const i = Math.floor((now + c.phase) / idle.tempo) % n;
+    [dir, frame, dx, dy] = idle.steps[(i + n) % n]; // jamais un indice negatif
   }
   const glow = dir === 0 && c.speaking && c.costume >= 0 ? 1 : 0; // le nez du renne
   const key = `${c.variant}:${c.costume}:${dir}:${frame}:${dx}:${dy}:${glow}`;
