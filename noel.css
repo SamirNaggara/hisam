@@ -119,9 +119,8 @@ html.noel-night #main-screen {
 /* La neige, les pieces en chocolat, le traineau : par-dessus, sans gener les clics */
 .noel-fx {
   position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
+  top: 0;
+  left: 0;
   z-index: 45;
   pointer-events: none;
 }
@@ -192,24 +191,6 @@ html.noel .room-card::before {
   filter: drop-shadow(0 2px 0 rgba(150, 180, 220, 0.6));
   pointer-events: none;
   z-index: 2;
-}
-
-/* Stalactites de glace sous la neige */
-html.noel .room-card::after {
-  content: "";
-  position: absolute;
-  top: 6px;
-  left: 14px;
-  right: 14px;
-  height: 9px;
-  background:
-    linear-gradient(to bottom, rgba(220, 238, 255, 0.95), rgba(220, 238, 255, 0)) 0 0 / 100% 100%;
-  -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 11px, #000 11px 13px, transparent 13px 29px);
-  mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 11px, #000 11px 13px, transparent 13px 29px);
-  clip-path: polygon(0 0, 100% 0, 100% 40%, 0 100%);
-  pointer-events: none;
-  z-index: 2;
-  opacity: 0.85;
 }
 
 /* ---- En-tete : velours vert, guirlande lumineuse ---- */

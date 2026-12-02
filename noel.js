@@ -761,7 +761,12 @@
       fx.dpr = Math.min(2, window.devicePixelRatio || 1);
       c.width = Math.round(innerWidth * fx.dpr);
       c.height = Math.round(innerHeight * fx.dpr);
-      const target = Math.min(220, Math.round((innerWidth * innerHeight) / 9000));
+      c.style.width = `${innerWidth}px`;   // pas 100vh : sur mobile, la barre
+      c.style.height = `${innerHeight}px`; // d'adresse etirait les flocons en traits
+      fx.small = innerWidth < 640;
+      const target = fx.small
+        ? Math.min(45, Math.round((innerWidth * innerHeight) / 9000))
+        : Math.min(220, Math.round((innerWidth * innerHeight) / 9000));
       while (fx.flakes.length < target) fx.flakes.push(newFlake(true));
       fx.flakes.length = target;
     };
@@ -780,7 +785,7 @@
     return {
       x: Math.random() * innerWidth,
       y: anywhere ? Math.random() * innerHeight : -10 - Math.random() * 40,
-      r: 0.8 + depth * 2.4,
+      r: (fx.small ? 0.7 + depth * 1.4 : 0.8 + depth * 2.4),
       v: 18 + depth * 46,
       phase: Math.random() * Math.PI * 2,
       sway: 8 + Math.random() * 18,
@@ -817,16 +822,19 @@
     fx.wind += (want - fx.wind) * 0.04;
 
     // Les surfaces : le haut de chaque carte de salon visible
-    const cards = [];
-    document.querySelectorAll(".room-card").forEach((card) => {
-      const r = card.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > innerHeight || !r.width) return;
-      cards.push({ card, r, pile: pileFor(card, r.width) });
-    });
     const header = document.querySelector("header");
     const hb = header ? header.getBoundingClientRect().bottom : 0;
     const bar = document.querySelector(".active-bar");
-    const barTop = bar ? bar.getBoundingClientRect().top : innerHeight;
+    const barTop = bar && bar.offsetParent ? bar.getBoundingClientRect().top : innerHeight;
+    const cards = [];
+    // Pas d'accumulation sur petit ecran : ca faisait des traits en defilant
+    if (!fx.small) {
+      document.querySelectorAll(".room-card").forEach((card) => {
+        const r = card.getBoundingClientRect();
+        if (r.top < hb + 12 || r.top > barTop - 12 || !r.width) return;
+        cards.push({ card, r, pile: pileFor(card, r.width) });
+      });
+    }
 
     ctx.fillStyle = "#fff";
     for (const f of fx.flakes) {
@@ -858,13 +866,19 @@
     }
     ctx.globalAlpha = 1;
 
-    // La neige accumulee, qui fond tout doucement
+    // La neige accumulee, qui fond tout doucement (rien a dessiner tant
+    // qu'aucun flocon ne s'est pose)
     for (const c of cards) {
       const p = c.pile, bw = c.r.width / p.length;
+      let most = 0;
+      for (let i = 0; i < p.length; i++) {
+        p[i] = Math.max(0, p[i] - dt * 0.012);
+        if (p[i] > most) most = p[i];
+      }
+      if (most < 0.6) continue;
       ctx.beginPath();
       ctx.moveTo(c.r.left + 4, c.r.top + 1);
       for (let i = 0; i < p.length; i++) {
-        p[i] = Math.max(0, p[i] - dt * 0.012);
         const prev = p[i - 1] ?? p[i], next = p[i + 1] ?? p[i];
         const h = (prev + 2 * p[i] + next) / 4;
         ctx.lineTo(c.r.left + i * bw + bw / 2, c.r.top - h + 1);
@@ -873,9 +887,6 @@
       ctx.closePath();
       ctx.fillStyle = "rgba(255,255,255,0.96)";
       ctx.fill();
-      ctx.strokeStyle = "rgba(180,205,235,0.9)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
     }
 
     drawParticles(ctx, dt, now);
