@@ -669,8 +669,8 @@
     const moon = el("div", "noel-moon", document.body);
     // Pendant la nuit magique, la lune prend la tete de Samsam : un sourire,
     // puis une grimace
-    el("span", "moon-face smile", moon).style.backgroundImage = `url("${BASE}assets/noel/lune-sourire.jpg")`;
-    el("span", "moon-face grimace", moon).style.backgroundImage = `url("${BASE}assets/noel/lune-grimace.jpg")`;
+    el("span", "moon-face smile", moon).style.backgroundImage = `url("${BASE}assets/noel/lune-sourire.jpg?v=2")`;
+    el("span", "moon-face grimace", moon).style.backgroundImage = `url("${BASE}assets/noel/lune-grimace.jpg?v=2")`;
     fx.moon = moon;
     const village = el("div", "noel-village", back);
     village.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(villageSvg())}")`;
