@@ -29,7 +29,7 @@
 // renommer, et les supprimer quand ils sont vides. Un salon a la fois.
 // users/{id}/room dit ou est chacun. Dans un salon, chacun a son personnage,
 // qui se deplace dans les quatre directions (fleches, ZQSD ou clic) sans
-// traverser les autres, et qui danse a l'arret.
+// traverser les autres, et qui s'anime a sa facon a l'arret.
 //
 // Ce fichier est la couche reseau/audio : Firebase (annuaire, presence,
 // salons) + PeerJS (voix et video en pair a pair), plus le hall des salons.
@@ -90,7 +90,7 @@ let micProcessing = null; // chaine de nettoyage { stream, destroy }
 let isMuted = true;       // on arrive micro coupe ; le flux envoye est alors silentStream()
 let silentAudioStream = null; // piste muette envoyee aux pairs tant que le micro est coupe
 let connections = {}; // peerId → MediaConnection
-const APP_VERSION = "salons-15";
+const APP_VERSION = "salons-16";
 const PEER_MAX_RECONNECT = 8;
 const RESYNC_INTERVAL_MS = 5000;
 let resyncTimer = null;
@@ -1458,7 +1458,7 @@ chatForm.addEventListener("submit", (e) => {
 // traverser personne. Ma place (x, y) est publiee dans users/{id}/roomX et
 // roomY, de 0 a 100 : x de gauche a droite, y du fond (pres du mur) vers
 // l'avant. Chacun la convertit en pixels avec la taille de sa propre piece.
-// A l'arret, chacun danse, chacun a sa danse.
+// A l'arret, chacun s'anime a sa facon (voir IDLES).
 const SCENE_EDGE = 4;          // marge aux deux bouts (unites de 0..100)
 const WALK_PX = 150;           // vitesse de marche, en pixels par seconde
 const CHAR_W = Noel.active ? 44 : 32;   // deux personnages ne se chevauchent pas :
@@ -1780,7 +1780,7 @@ function makeCharacter(id) {
   const canvas = document.createElement("canvas");
   canvas.className = "scene-sprite";
   const meta = charMeta();
-  canvas.width = meta.frameW + 2 * SPRITE_PAD_X;  // de la place pour danser
+  canvas.width = meta.frameW + 2 * SPRITE_PAD_X;  // de la place pour bouger un peu
   canvas.height = meta.frameH + SPRITE_PAD_Y;
   canvas.style.width = `${canvas.width * SPRITE_SCALE}px`;
   canvas.style.height = `${canvas.height * SPRITE_SCALE}px`;
@@ -1791,7 +1791,7 @@ function makeCharacter(id) {
   const h = World.fnv1a("danse:" + id);
   const c = {
     id, el, label, canvas, x: null, y: null, dir: 0, movingUntil: 0, drawn: "", costume: -1,
-    dance: h % DANCES.length, tempo: 150 + (h >> 4) % 90, phase: (h >> 8) % 1000,
+    idleSeed: h, phase: (h >> 8) % 5000,
   };
   if (id !== myId) {
     // Au survol, ou au toucher sur mobile : Wizz, et une boule de neige
@@ -1875,24 +1875,43 @@ function updateScene(scene) {
   });
 }
 
-// A l'arret, chacun danse : une suite de pas [direction, frame, dx, dy],
-// tiree de son id (meme danse chez tout le monde), a son propre tempo.
-const DANCES = [
-  // sautille sur place
-  [[0, 1, 0, 0], [0, 0, 0, -2], [0, 2, 0, 0], [0, 0, 0, -2]],
-  // se dandine de gauche a droite
-  [[1, 0, -1, 0], [1, 1, -2, -1], [1, 0, -1, 0], [0, 0, 0, 0], [2, 0, 1, 0], [2, 2, 2, -1], [2, 0, 1, 0], [0, 0, 0, 0]],
-  // toupie
-  [[0, 0, 0, 0], [2, 0, 0, -1], [3, 0, 0, 0], [1, 0, 0, -1]],
-  // le twist, puis un petit saut
-  [[0, 1, -1, 0], [0, 2, 1, 0], [0, 1, -1, 0], [0, 2, 1, 0], [0, 0, 0, -1], [0, 0, 0, -3], [0, 0, 0, -1], [0, 0, 0, 0]],
-  // moonwalk
-  [[1, 1, 1, 0], [1, 2, 2, 0], [1, 1, 2, 0], [1, 0, 1, 0], [2, 1, -1, 0], [2, 2, -2, 0], [2, 1, -2, 0], [2, 0, -1, 0]],
-  // headbang : il plonge en avant
-  [[0, 0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 0], [0, 0, 0, 1], [0, 1, 0, -1], [0, 2, 0, -1]],
-  // la chenille : un tour sur lui-meme en sautant
-  [[0, 0, 0, -2], [2, 1, 1, 0], [3, 0, 0, -2], [1, 2, -1, 0]],
+// A l'arret, chacun bouge un peu, a sa facon : une suite de pas
+// [direction, frame, dx, dy] et un tempo (ms par pas). Rien qui tourne ni ne
+// se deplace beaucoup : un ou deux pixels, des pauses. Le costume de Noel
+// donne le caractere ; sans costume, une des trois dernieres, tiree de l'id.
+const IDLE_REST = [0, 0, 0, 0]; // un temps immobile, face a nous
+const IDLES = {
+  // Le Pere Noel rit : deux petits tressautements, puis il se repose
+  "pere-noel": { tempo: 240, steps: [IDLE_REST, [0, 0, 0, -1], IDLE_REST, [0, 0, 0, -1], IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST] },
+  // La Mere Noel se balance doucement
+  "mere-noel": { tempo: 340, steps: [IDLE_REST, [0, 0, 1, 0], [0, 0, 1, 0], IDLE_REST, [0, 0, -1, 0], [0, 0, -1, 0]] },
+  // Le lutin ne tient pas en place : deux petits bonds
+  "lutin": { tempo: 160, steps: [IDLE_REST, [0, 0, 0, -2], IDLE_REST, [0, 0, 0, -2], IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST] },
+  // Le renne gratte le sol du sabot
+  "renne": { tempo: 220, steps: [IDLE_REST, [0, 1, 0, 0], IDLE_REST, [0, 1, 0, 0], IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST] },
+  // Le bonhomme de neige oscille, a peine
+  "bonhomme-de-neige": { tempo: 450, steps: [IDLE_REST, [0, 0, 1, 0], IDLE_REST, [0, 0, -1, 0]] },
+  // Le pain d'epice sautille d'un pied sur l'autre
+  "pain-d-epice": { tempo: 200, steps: [[0, 1, 0, -1], IDLE_REST, [0, 2, 0, -1], IDLE_REST, IDLE_REST, IDLE_REST] },
+  // Le casse-noisette marque le pas, raide comme un soldat
+  "casse-noisette": { tempo: 300, steps: [[0, 1, 0, 0], IDLE_REST, [0, 2, 0, 0], IDLE_REST] },
+  // Le pingouin se dandine
+  "pingouin": { tempo: 230, steps: [[0, 1, -1, 0], IDLE_REST, [0, 2, 1, 0], IDLE_REST] },
+  // Le Grincheux ne danse pas : il boude, et jette des regards de cote
+  "grincheux": { tempo: 420, steps: [IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, [1, 0, 0, 0], [1, 0, 0, 0], IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, [2, 0, 0, 0], [2, 0, 0, 0]] },
+  // Le sapin fait clignoter ses boules
+  "sapin": { tempo: 320, steps: [IDLE_REST, [0, 1, 0, 0], IDLE_REST, [0, 2, 0, 0]] },
+};
+const PLAIN_IDLES = [
+  { tempo: 340, steps: [IDLE_REST, [0, 0, 1, 0], [0, 0, 1, 0], IDLE_REST, [0, 0, -1, 0], [0, 0, -1, 0]] },  // se balance
+  { tempo: 250, steps: [IDLE_REST, [0, 0, 0, -1], IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST] },                                     // petit rebond
+  { tempo: 230, steps: [IDLE_REST, [0, 1, 0, 0], IDLE_REST, [0, 1, 0, 0], IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST, IDLE_REST] },               // tape du pied
 ];
+
+function idleFor(c) {
+  if (c.costume >= 0 && IDLES[c.costumeKey]) return IDLES[c.costumeKey];
+  return PLAIN_IDLES[c.idleSeed % PLAIN_IDLES.length];
+}
 
 function drawCharacterFrame(c, now) {
   const meta = charMeta();
@@ -1905,10 +1924,10 @@ function drawCharacterFrame(c, now) {
   } else if (jumping) {
     frame = 1;
   } else if (c.busy || c.el.classList.contains("guarding") || reducedMotion()) {
-    dir = 0; // Occupe : il ne danse pas, il travaille
+    dir = 0; // Occupe : il ne bouge pas, il travaille
   } else {
-    const steps = DANCES[c.dance];
-    [dir, frame, dx, dy] = steps[Math.floor((now + c.phase) / c.tempo) % steps.length];
+    const idle = idleFor(c);
+    [dir, frame, dx, dy] = idle.steps[Math.floor((now + c.phase) / idle.tempo) % idle.steps.length];
   }
   const glow = dir === 0 && c.speaking && c.costume >= 0 ? 1 : 0; // le nez du renne
   const key = `${c.variant}:${c.costume}:${dir}:${frame}:${dx}:${dy}:${glow}`;
@@ -1957,8 +1976,8 @@ function ensureSceneTimer() {
         c.speaking = !!talking;
         c.el.classList.toggle("speaking", !!talking);
         drawCharacterFrame(c, now);
-        // De temps en temps, une note de musique au-dessus de ceux qui dansent
-        if (Noel.active && !c.busy && now >= c.movingUntil && Math.random() < 0.006) {
+        // De temps en temps, une note de musique (pas pour le Grincheux)
+        if (Noel.active && !c.busy && now >= c.movingUntil && c.costumeKey !== "grincheux" && Math.random() < 0.002) {
           Noel.note(scene.el, c.x, scene.el.clientHeight - feetPx(scene, c.x, c.y).top + 70);
         }
       });
