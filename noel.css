@@ -479,6 +479,12 @@ html.noel .scene-wizz {
   color: var(--accent);
 }
 
+html.noel .scene-throw {
+  border-color: #9fb6d4;
+  background: #f4f8ff;
+  color: #24468f;
+}
+
 /* ---- Boule de neige ---- */
 
 .snowball {

@@ -89,7 +89,7 @@ let micProcessing = null; // chaine de nettoyage { stream, destroy }
 let isMuted = true;       // on arrive micro coupe ; le flux envoye est alors silentStream()
 let silentAudioStream = null; // piste muette envoyee aux pairs tant que le micro est coupe
 let connections = {}; // peerId → MediaConnection
-const APP_VERSION = "salons-12";
+const APP_VERSION = "salons-14";
 const PEER_MAX_RECONNECT = 8;
 const RESYNC_INTERVAL_MS = 5000;
 let resyncTimer = null;
@@ -1702,13 +1702,24 @@ function makeCharacter(id) {
   el.appendChild(wall);
   const c = { id, el, label, canvas, x: null, dir: 0, movingUntil: 0, drawn: "", costume: -1 };
   if (id !== myId) {
+    // Au survol, ou au toucher sur mobile : Wizz, et une boule de neige
+    // lancee sur lui (le seul moyen d'en lancer sans clavier)
+    const actions = document.createElement("div");
+    actions.className = "scene-actions";
     const wizz = document.createElement("button");
     wizz.type = "button";
     wizz.className = "scene-wizz";
     wizz.textContent = "Wizz";
     wizz.addEventListener("click", (e) => { e.stopPropagation(); sendWizz(id); el.classList.remove("open"); });
-    el.insertBefore(wizz, label);
+    const snow = document.createElement("button");
+    snow.type = "button";
+    snow.className = "scene-wizz scene-throw";
+    snow.textContent = Noel.active ? "Boule de neige" : "Bombe a eau";
+    snow.addEventListener("click", (e) => { e.stopPropagation(); throwBomb(id); el.classList.remove("open"); });
+    actions.append(wizz, snow);
+    el.insertBefore(actions, label);
     c.wizz = wizz;
+    c.throwBtn = snow;
   }
   return c;
 }
@@ -1732,6 +1743,10 @@ function refreshCharacterLabel(c, id) {
     c.costume = Noel.costumeIndex(c.costumeKey);
   }
   if (me) c.el.title = Noel.active ? "Clique sur toi pour changer de costume" : "";
+  if (c.throwBtn) {
+    c.throwBtn.disabled = !myRoom;
+    c.throwBtn.title = myRoom ? "Lui lancer dessus" : "Rejoins un salon pour lancer";
+  }
   if (c.wizz) {
     c.wizz.disabled = !canWizz(id);
     c.wizz.title = isBusyUser(u) ? "Occupe(e) : pas de wizz" : "Lui envoyer un wizz";
@@ -1855,9 +1870,9 @@ function ensureSceneTimer() {
 // propose un wizz ; dans un autre salon, on le rejoint (comme le bouton).
 function onSceneClick(roomId, e) {
   const charEl = e.target.closest(".scene-char");
-  if (charEl && charEl.classList.contains("me") && Noel.active) {
+  if (charEl && charEl.classList.contains("me")) {
     e.stopPropagation(); // le clic ne doit pas refermer la garde-robe aussitot
-    Noel.openWardrobe(charEl, myCostume, setCostume);
+    onSelfTap(charEl);
     return;
   }
   if (charEl && !charEl.classList.contains("me")) {
@@ -1875,6 +1890,33 @@ function onSceneClick(roomId, e) {
   const rect = scenes.get(roomId).el.getBoundingClientRect();
   walkTarget = clampX(((e.clientX - rect.left) / rect.width) * 100);
   startWalking();
+}
+
+// Toucher son propre personnage (pensé pour le mobile, sans clavier) :
+// une boule arrive ("!") -> le mur de neige se leve ; deux touchers rapides
+// -> il saute (pour esquiver) ; un seul -> la garde-robe de Noel.
+const DOUBLE_TAP_MS = 280;
+const TAP_GUARD_MS = 1200;
+let selfTapTimer = null;
+
+function onSelfTap(charEl) {
+  if (charEl.classList.contains("incoming")) {
+    clearTimeout(selfTapTimer);
+    selfTapTimer = null;
+    setGuard(true);
+    setTimeout(() => setGuard(false), TAP_GUARD_MS);
+    return;
+  }
+  if (selfTapTimer) {
+    clearTimeout(selfTapTimer);
+    selfTapTimer = null;
+    jump();
+    return;
+  }
+  selfTapTimer = setTimeout(() => {
+    selfTapTimer = null;
+    if (Noel.active) Noel.openWardrobe(charEl, myCostume, setCostume);
+  }, DOUBLE_TAP_MS);
 }
 
 function shakeCharacter(id) {
@@ -2073,11 +2115,21 @@ function bombTarget() {
   return { room: below.roomId, ...nearestTo(myX, [...below.scene.chars.keys()]) };
 }
 
-function throwBomb() {
+// Sans argument (touche K) : la cible est choisie comme decrit plus haut.
+// Avec un id (bouton dans la bulle, au toucher) : sur lui, ou qu'il soit.
+function throwBomb(targetId) {
   if (!myRoom || myX === null) return;
   if (Date.now() - lastBombAt < BOMB_COOLDOWN_MS) return;
+  let target;
+  if (typeof targetId === "string") {
+    const room = roomIdOf(allUsers[targetId]);
+    if (!room || !scenes.has(room)) return;
+    target = { room, id: targetId, x: remoteX(targetId) };
+    myDir = target.room !== myRoom.id ? myDir : target.x < myX ? 1 : 2; // il se tourne vers lui
+  } else {
+    target = bombTarget();
+  }
   lastBombAt = Date.now();
-  const target = bombTarget();
   const bomb = {
     room: target ? target.room : myRoom.id,
     from: Math.round(myX * 10) / 10,

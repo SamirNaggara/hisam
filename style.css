@@ -688,13 +688,23 @@ header h1 {
   color: #fecaca;
 }
 
-/* Wizz : une petite bulle au-dessus de la tete, au survol ou au tap */
-.scene-wizz {
+/* Wizz et boule de neige : une petite bulle au-dessus de la tete, au survol ou au tap */
+.scene-actions {
   position: absolute;
   bottom: calc(100% + 2px);
   left: 50%;
   transform: translateX(-50%);
   display: none;
+  gap: 0.25rem;
+  z-index: 6;
+}
+
+.scene-char:hover .scene-actions,
+.scene-char.open .scene-actions {
+  display: flex;
+}
+
+.scene-wizz {
   padding: 0.1rem 0.5rem;
   border: 1px solid #fcd34d;
   border-radius: 999px;
@@ -707,14 +717,20 @@ header h1 {
   cursor: pointer;
 }
 
-.scene-char:hover .scene-wizz,
-.scene-char.open .scene-wizz {
-  display: block;
+.scene-throw {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
 }
 
 .scene-wizz:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* Pas de zoom au double tap : on s'en sert pour sauter */
+.room-scene {
+  touch-action: manipulation;
 }
 
 .scene-char.shake .scene-sprite {
