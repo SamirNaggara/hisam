@@ -667,9 +667,10 @@
     stars2.style.boxShadow = dots(70);
     // La lune est a part, au-dessus du ciel : un clic dessus lance la nuit magique
     const moon = el("div", "noel-moon", document.body);
-    el("span", "moon-eye l", moon);
-    el("span", "moon-eye r", moon);
-    el("span", "moon-mouth", moon);
+    // Pendant la nuit magique, la lune prend la tete de Samsam : un sourire,
+    // puis une grimace
+    el("span", "moon-face smile", moon).style.backgroundImage = `url("${BASE}assets/noel/lune-sourire.jpg")`;
+    el("span", "moon-face grimace", moon).style.backgroundImage = `url("${BASE}assets/noel/lune-grimace.jpg")`;
     fx.moon = moon;
     const village = el("div", "noel-village", back);
     village.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(villageSvg())}")`;
@@ -1098,8 +1099,8 @@
   // La nuit magique : un clic sur la lune
   // ============================================================
   // La page s'assombrit, la lune grossit au milieu du ciel, le traineau passe
-  // devant en ombre chinoise, la lune ouvre les yeux et fait un clin d'oeil,
-  // puis une pluie d'etoiles filantes : fais un voeu.
+  // devant en ombre chinoise, la lune prend la tete de Samsam (un sourire,
+  // puis une grimace), puis une pluie d'etoiles filantes : fais un voeu.
   let moonMagicUntil = 0;
   let moonSilhouette = null;
 
@@ -1162,10 +1163,10 @@
       playSound("bells");
       setTimeout(() => playSound("bells"), 1500);
     }, 1300);
-    // 3. La lune ouvre les yeux, sourit, et fait un clin d'oeil
-    setTimeout(() => moon.classList.add("face"), 4900);
-    setTimeout(() => moon.classList.add("wink"), 6000);
-    setTimeout(() => moon.classList.remove("wink"), 6400);
+    // 3. La lune prend la tete de Samsam, qui sourit... puis fait la grimace
+    setTimeout(() => moon.classList.add("face"), 4700);
+    setTimeout(() => moon.classList.add("grimace"), 6300);
+    setTimeout(() => moon.classList.remove("grimace"), 8200);
     // 4. Pluie d'etoiles filantes
     setTimeout(() => {
       const t = performance.now();
@@ -1183,7 +1184,7 @@
     }, 6600);
     // 5. Retour a la normale
     setTimeout(() => {
-      moon.classList.remove("face", "wink");
+      moon.classList.remove("face", "grimace");
       moon.classList.remove("magic");
       root.classList.remove("noel-moonmagic");
     }, DURATION);

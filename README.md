@@ -67,7 +67,7 @@ Le thème de Noël (`noel.js`, `noel.css`) s'allume et s'éteint à la main : la
 - **Boules de neige** à la place des bombes à eau (K), avec « POF ! », un tas de neige sur la tête et un tas au sol.
 - **Calendrier de l'Avent** dans l'en-tête (J-24...) : une porte par jour, blagues de papillotes, anecdotes, et quelques surprises (pluie de chocolats à la Saint-Nicolas, boîte à musique, tempête de neige, nuit du solstice).
 - **Le traîneau** passe à la même heure chez tout le monde (environ toutes les trois minutes, toutes les deux le soir du réveillon) ; un clic dessus fait tomber un cadeau à ouvrir. `Noel.sleighNow()` dans la console pour l'appeler.
-- **Clic sur la lune** : la nuit tombe, la lune vient au milieu du ciel, le traîneau passe devant en ombre chinoise, la lune fait un clin d'œil, puis une pluie d'étoiles filantes. `Noel.moonMagic()` dans la console.
+- **Clic sur la lune** : la nuit tombe, la lune vient au milieu du ciel, le traîneau passe devant en ombre chinoise, la lune prend la tête de Samsam (un sourire, puis une grimace), puis une pluie d'étoiles filantes. `Noel.moonMagic()` dans la console.
 - Taper `hohoho`, `joyeuxnoel` ou `vivelevent` hors d'un champ : une bulle au-dessus de sa tête, chez tout le monde. Le code Konami déclenche une tempête. Deux personnes sous le gui...
 - Les sons deviennent des clochettes de traîneau.
 
