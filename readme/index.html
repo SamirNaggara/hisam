@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../noel.css?v=noel-2">
+  <link rel="stylesheet" href="../noel.css?v=noel-3">
   <style>
     :root {
       --card: #fffaf1;
@@ -277,13 +277,13 @@
 
     <section class="guide-card room-card" id="avent">
       <h2>Le calendrier de l'Avent</h2>
-      <p>En haut à droite, le bouton cadeau affiche le compte à rebours (« J-24 »…). Il se dandine quand la porte du jour n'a pas encore été ouverte. Une porte par jour, dans le désordre comme un vrai calendrier : blagues de papillotes, anecdotes sur Noël, et certaines portes déclenchent une surprise. Les portes des jours suivants refusent de s'ouvrir. Pas de triche.</p>
+      <p>En haut à droite, le bouton cadeau affiche le compte à rebours (« J-24 »…). Il se dandine quand la porte du jour n'a pas encore été ouverte. Une porte par jour, dans le désordre comme un vrai calendrier. Le numéro reste toujours affiché, et sa couleur dit où tu en es : <b>dorée</b> pour la porte du jour, <b>rouge, verte ou or</b> pour une porte passée pas encore ouverte, <b>crème avec une coche</b> pour une porte déjà ouverte (clique pour relire), <b>grise</b> pour les jours à venir. On y trouve des blagues de papillotes, des anecdotes sur Noël, et certaines portes déclenchent une surprise. Les portes des jours suivants refusent de s'ouvrir. Pas de triche.</p>
     </section>
 
     <section class="guide-card room-card" id="traineau">
       <h2>Le traîneau du Père Noël</h2>
       <p>Lève les yeux de temps en temps : le traîneau, tiré par trois rennes (Rudolph en tête, le nez allumé), traverse le ciel environ <b>toutes les trois minutes</b>, à la même heure chez tout le monde. Ça fait un bon prétexte pour crier « il est là ! ».</p>
-      <p><b>Clique dessus</b> pendant qu'il passe : il te lâche un cadeau qui tombe en bas de l'écran. Clique sur le cadeau pour l'ouvrir.</p>
+      <p><b>Clique dessus</b> pendant qu'il passe : il te lâche un cadeau qui tombe en bas de l'écran. Clique sur le cadeau pour l'ouvrir : il y a <b>200 surprises différentes</b> (blagues en papillote, anecdotes de Noël, bons, prédictions, défis, et quelques effets spéciaux), et tu ne retombes pas sur une que tu as vue récemment.</p>
     </section>
 
     <section class="guide-card room-card" id="secrets">
@@ -299,7 +299,7 @@
           <div><b>Le bonhomme de neige</b> ne craint pas les boules de neige : il les mange, et grossit un peu (« Miam ! »).</div>
           <div><b>Les chaussettes</b> sur la cheminée : une par personne présente dans le salon, avec son initiale brodée.</div>
           <div><b>La neige s'accumule</b> sur le haut des salons et fond doucement. Bouge la souris vite de gauche à droite : le vent se lève.</div>
-          <div><b>Le cadeau du traîneau</b> contient une papillote, avec sa blague.</div>
+          <div><b>Les cadeaux du traîneau</b> cachent parfois une surprise qui se déclenche à l'ouverture : tempête, pluie de chocolats, boîte à musique, paillettes, nuit qui tombe… ou un deuxième traîneau.</div>
           <div><b>Le 6 décembre</b>, Saint-Nicolas fait pleuvoir des chocolats ; <b>le 21</b>, la nuit tombe sur HiSam ; d'autres portes du calendrier cachent une tempête, une boîte à musique, ou le traîneau en personne.</div>
           <div><b>Le soir du réveillon</b> (le 24 à partir de 18 h, et le 25), la guirlande s'emballe et le traîneau passe toutes les deux minutes.</div>
           <div><b>Impatient ?</b> Dans la console du navigateur, <code>Noel.sleighNow()</code> appelle le traîneau tout de suite (juste pour toi).</div>
@@ -310,7 +310,8 @@
     <p style="text-align:center"><a class="back" href="../">Retour à HiSam</a></p>
   </main>
 
-  <script src="../noel.js?v=noel-2"></script>
+  <script src="../noel-cadeaux.js?v=noel-3"></script>
+  <script src="../noel.js?v=noel-3"></script>
   <script>
     // Galerie des costumes, dessinee depuis la vraie planche
     const DESCRIPTIONS = {

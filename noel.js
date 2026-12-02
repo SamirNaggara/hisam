@@ -1115,9 +1115,28 @@
       sparkleBurst(r.left + r.width / 2, r.top, 30);
       playSound("bells");
       g.remove();
-      toast("Papillote : " + PAPILLOTES[Math.floor(Math.random() * PAPILLOTES.length)], 9000);
+      const [kind, text, fx] = pickGift();
+      toast(`${kind} : ${text}`, 9000);
+      if (fx) setTimeout(() => runEffect(fx), 400);
     });
     setTimeout(() => g.remove(), 60000);
+  }
+
+  // Un cadeau au hasard parmi les 200 de noel-cadeaux.js, sans retomber sur
+  // un des 80 derniers ouverts dans ce navigateur
+  const GIFT_SEEN_KEY = "hisam-cadeaux-vus";
+  function pickGift() {
+    const all = global.NOEL_CADEAUX && global.NOEL_CADEAUX.length
+      ? global.NOEL_CADEAUX
+      : PAPILLOTES.map((t) => ["Papillote", t]);
+    let seen = [];
+    try { seen = JSON.parse(safeGet(GIFT_SEEN_KEY) || "[]"); } catch { seen = []; }
+    const recent = new Set(seen.slice(-Math.min(80, all.length - 1)));
+    const pool = all.map((_, i) => i).filter((i) => !recent.has(i));
+    const i = pool[Math.floor(Math.random() * pool.length)];
+    seen.push(i);
+    safeSet(GIFT_SEEN_KEY, JSON.stringify(seen.slice(-80)));
+    return all[i];
   }
 
   // ============================================================
@@ -1195,6 +1214,11 @@
     const d = daysToChristmas();
     title.textContent = d > 0 ? `Calendrier de l'Avent · Noel dans ${d} jour${d > 1 ? "s" : ""}` : "Calendrier de l'Avent · Joyeux Noel !";
     const grid = el("div", "advent-grid", pop);
+    const legend = el("div", "advent-legend", pop);
+    legend.innerHTML = '<span><i style="background:linear-gradient(135deg,#ffe08a,#f2c14e)"></i>Aujourd\'hui</span>' +
+      '<span><i style="background:#c8202f"></i>A ouvrir</span>' +
+      '<span><i style="background:#f3ead9;box-shadow:inset 0 0 0 1px #d9c7a3"></i>Deja ouverte</span>' +
+      '<span><i style="background:#4a4552"></i>Pas encore</span>';
     const reveal = el("div", "advent-reveal", pop);
     reveal.textContent = "Une porte par jour. Pas de triche !";
     const today = adventDay();
@@ -1206,9 +1230,11 @@
       door.style.setProperty("--hue", String(hash("couleur" + n) % 3));
       const num = el("span", "advent-num", door);
       num.textContent = String(n);
+      // Le numero reste toujours visible ; la couleur dit l'etat de la porte
       if (opened.has(n)) door.classList.add("open");
-      if (n === today && !opened.has(n)) door.classList.add("today");
-      if (n > today) door.classList.add("locked");
+      if (n === today) door.classList.add("today");
+      if (n > today) { door.classList.add("locked"); door.title = `Pas avant le ${n} decembre`; }
+      else door.title = opened.has(n) ? "Deja ouverte : clique pour relire" : n === today ? "La porte du jour !" : "Pas encore ouverte";
       door.addEventListener("click", (e) => {
         e.stopPropagation();
         if (n > today) {
@@ -1219,7 +1245,7 @@
           return;
         }
         door.classList.add("open");
-        door.classList.remove("today");
+        door.title = "Deja ouverte : clique pour relire";
         opened.add(n);
         safeSet(ADVENT_KEY, JSON.stringify([...opened]));
         const item = ADVENT[n - 1];
@@ -1241,6 +1267,11 @@
     if (kind === "coins") chocolateRain();
     if (kind === "music") playSound("music");
     if (kind === "sleigh") { sleighForced = Date.now(); playSound("bells"); }
+    if (kind === "sparkles") {
+      for (let k = 0; k < 8; k++) {
+        setTimeout(() => sparkleBurst(Math.random() * innerWidth, Math.random() * innerHeight * 0.7, 30), k * 120);
+      }
+    }
     if (kind === "night") {
       document.documentElement.classList.add("noel-night");
       setTimeout(() => document.documentElement.classList.remove("noel-night"), 12000);

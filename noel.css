@@ -815,49 +815,76 @@ html.noel .scene-wizz {
   position: relative;
   aspect-ratio: 1;
   border: none;
-  border-radius: 6px;
+  border-radius: 7px;
+  padding: 0;
   cursor: pointer;
   font: inherit;
-  background: #3d1d14;
-  padding: 0;
+  background: none;
 }
 
+/* Le numero du jour reste toujours la ; seule la couleur change :
+   pas encore ouverte (rouge / vert / or selon la porte), celle du jour
+   (doree, elle brille), deja ouverte (creme, numero vert, coche),
+   pas encore le jour (grise, cadenas) */
 .advent-door .advent-num {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: 7px;
   font-family: 'Mountains of Christmas', 'Inter', serif;
   font-weight: 700;
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   color: #fff;
   background:
     radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.25) 0 2px, transparent 3px),
     var(--door, #c8202f);
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25), inset 0 -3px 0 rgba(0, 0, 0, 0.2);
-  transform-origin: left center;
-  transition: transform 0.5s cubic-bezier(.3, .9, .4, 1);
-  backface-visibility: hidden;
+  transition: transform 0.15s, background 0.3s, color 0.3s;
 }
 
 .advent-door[style*="--hue: 1"] { --door: #1d6b43; }
 .advent-door[style*="--hue: 2"] { --door: #b8860b; }
 
-.advent-door::before {
-  content: "\2605";
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--gold);
-  font-size: 1rem;
+.advent-door:hover:not(.locked) .advent-num {
+  transform: translateY(-2px);
 }
 
 .advent-door.open .advent-num {
-  transform: rotateY(-105deg);
+  background: #f3ead9;
+  color: var(--pine);
+  box-shadow: inset 0 0 0 2px #d9c7a3;
+}
+
+.advent-door.open::after {
+  content: "\2713";
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--pine);
+}
+
+.advent-door.today .advent-num {
+  background: linear-gradient(135deg, #ffe08a, var(--gold) 55%, #d99a1e);
+  color: #7a2a00;
+  box-shadow: inset 0 0 0 2px #fff, 0 0 12px var(--gold);
+  animation: door-glow 1.2s ease-in-out infinite alternate;
+}
+
+.advent-door.today.open .advent-num {
+  animation: none;
+  box-shadow: inset 0 0 0 2px #fff, 0 0 6px var(--gold);
+}
+
+.advent-door.today.open::after {
+  color: #7a2a00;
+}
+
+@keyframes door-glow {
+  to { box-shadow: inset 0 0 0 2px #fff, 0 0 20px var(--gold); }
 }
 
 .advent-door.locked {
@@ -865,20 +892,45 @@ html.noel .scene-wizz {
 }
 
 .advent-door.locked .advent-num {
-  filter: saturate(0.6) brightness(0.85);
+  background: #4a4552;
+  color: #a7a1b0;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.08), inset 0 -3px 0 rgba(0, 0, 0, 0.25);
 }
 
-.advent-door.today .advent-num {
-  box-shadow: inset 0 0 0 2px var(--gold), 0 0 12px var(--gold);
-  animation: door-glow 1.2s ease-in-out infinite alternate;
-}
-
-@keyframes door-glow {
-  to { box-shadow: inset 0 0 0 2px #fff, 0 0 18px var(--gold); }
+.advent-door.locked::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 6px;
+  height: 5px;
+  border-radius: 1px;
+  background: #a7a1b0;
+  box-shadow: 0 -3px 0 -1px #4a4552, 0 -4px 0 0 #a7a1b0;
+  opacity: 0.8;
 }
 
 .advent-door.nope {
   animation: wizz-soft 0.35s ease-in-out;
+}
+
+.advent-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 0.8rem;
+  margin-top: 0.55rem;
+  font-size: 0.7rem;
+  color: var(--text-soft);
+}
+
+.advent-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.25rem;
+  border-radius: 3px;
+  vertical-align: -1px;
 }
 
 .advent-reveal {
