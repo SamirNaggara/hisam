@@ -63,7 +63,8 @@ html.noel-night #main-screen {
 }
 
 .noel-moon {
-  position: absolute;
+  position: fixed;
+  z-index: 0;
   top: 9vh;
   right: 9vw;
   width: 64px;
@@ -71,6 +72,8 @@ html.noel-night #main-screen {
   border-radius: 50%;
   background: radial-gradient(circle at 38% 38%, #fffbe8 0%, #f3ecc8 60%, #d9cf9e 100%);
   box-shadow: 0 0 40px 12px rgba(255, 246, 200, 0.25), 0 0 120px 40px rgba(180, 200, 255, 0.12);
+  transition: transform 1.3s cubic-bezier(.4, 0, .2, 1), box-shadow 1.3s, z-index 0s 1.3s;
+  pointer-events: none;
 }
 
 .noel-moon::after {
@@ -83,6 +86,88 @@ html.noel-night #main-screen {
   border-radius: 50%;
   background: rgba(190, 178, 130, 0.45);
   box-shadow: -14px 16px 0 -1px rgba(190, 178, 130, 0.35), 4px 26px 0 -3px rgba(190, 178, 130, 0.3);
+}
+
+/* La nuit magique (clic sur la lune) */
+html.noel-moon-hover,
+html.noel-moon-hover * {
+  cursor: pointer !important;
+}
+
+html.noel-moon-hover .noel-moon {
+  box-shadow: 0 0 50px 18px rgba(255, 246, 200, 0.4), 0 0 140px 50px rgba(180, 200, 255, 0.18);
+}
+
+.noel-moon.magic {
+  z-index: 44;
+  transform: translate(var(--to-x), var(--to-y)) scale(3.6);
+  box-shadow: 0 0 60px 20px rgba(255, 246, 200, 0.45), 0 0 200px 80px rgba(180, 200, 255, 0.25);
+  transition: transform 1.3s cubic-bezier(.4, 0, .2, 1), box-shadow 1.3s, z-index 0s;
+}
+
+html.noel-moonmagic #main-screen,
+html.noel-moonmagic .page {
+  filter: brightness(0.35) saturate(0.7);
+  transition: filter 1.2s;
+}
+
+html.noel-moonmagic .noel-backdrop {
+  filter: brightness(0.6);
+}
+
+html.noel-moonmagic .noel-stars.twinkle {
+  animation-duration: 0.6s;
+}
+
+#main-screen,
+.page {
+  transition: filter 1.2s;
+}
+
+.moon-eye,
+.moon-mouth {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+.moon-eye {
+  top: 37%;
+  width: 9%;
+  height: 11%;
+  border-radius: 50%;
+  background: #6b5a2e;
+}
+
+.moon-eye.l { left: 30%; }
+.moon-eye.r { left: 59%; }
+
+.moon-mouth {
+  top: 58%;
+  left: 34%;
+  width: 31%;
+  height: 14%;
+  border: 2.5px solid #6b5a2e;
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+}
+
+.noel-moon.face .moon-eye,
+.noel-moon.face .moon-mouth {
+  opacity: 1;
+}
+
+.noel-moon.wink .moon-eye.r {
+  height: 3%;
+  margin-top: 4%;
+  border-radius: 2px;
+}
+
+.moon-sleigh {
+  position: fixed;
+  z-index: 44;
+  pointer-events: none;
+  image-rendering: pixelated;
 }
 
 .noel-aurora {

@@ -665,7 +665,12 @@
       `${Math.round(R() * 2400)}px ${Math.round(R() * 900)}px 0 ${R() < 0.15 ? 1 : 0}px rgba(255,255,255,${(0.4 + R() * 0.6).toFixed(2)})`).join(",");
     stars.style.boxShadow = dots(160);
     stars2.style.boxShadow = dots(70);
-    el("div", "noel-moon", back);
+    // La lune est a part, au-dessus du ciel : un clic dessus lance la nuit magique
+    const moon = el("div", "noel-moon", document.body);
+    el("span", "moon-eye l", moon);
+    el("span", "moon-eye r", moon);
+    el("span", "moon-mouth", moon);
+    fx.moon = moon;
     const village = el("div", "noel-village", back);
     village.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(villageSvg())}")`;
   }
@@ -704,7 +709,8 @@
   // ---- La neige : un canvas au-dessus de tout, qui laisse passer les clics ----
   const fx = {
     canvas: null, ctx: null, flakes: [], wind: 0, windTarget: 0, lastMouseX: null,
-    piles: new WeakMap(), blizzardUntil: 0, coins: [], sparkles: [], trails: [], dpr: 1,
+    piles: new WeakMap(), blizzardUntil: 0, coins: [], sparkles: [], trails: [], meteors: [], dpr: 1,
+    moon: null,
   };
 
   function setupSnow() {
@@ -865,6 +871,32 @@
 
   // Pieces en chocolat, etincelles, traine des boules de neige
   function drawParticles(ctx, dt, now) {
+    // Etoiles filantes : une tete brillante et une longue traine
+    fx.meteors = fx.meteors.filter((m) => now < m.t0 + m.life && m.x > -200 && m.y < innerHeight + 100);
+    fx.meteors.forEach((m) => {
+      if (now < m.t0) return;
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      const k = 1 - (now - m.t0) / m.life;
+      const len = 120 * Math.min(1, (now - m.t0) / 150);
+      const sp = Math.hypot(m.vx, m.vy);
+      const tx = m.x - (m.vx / sp) * len, ty = m.y - (m.vy / sp) * len;
+      const g = ctx.createLinearGradient(m.x, m.y, tx, ty);
+      g.addColorStop(0, `rgba(255,255,255,${k})`);
+      g.addColorStop(0.3, `rgba(255,236,170,${0.6 * k})`);
+      g.addColorStop(1, "rgba(255,236,170,0)");
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255,255,255,${k})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
     fx.coins = fx.coins.filter((c) => c.y < innerHeight + 20);
     fx.coins.forEach((c) => {
       c.vy += 380 * dt;
@@ -1060,6 +1092,120 @@
     playSound("bells");
     toast("Ho ho ho ! Le Pere Noel t'a vu. Un cadeau tombe du ciel...", 4200);
     dropGift(e.clientX, e.clientY);
+  }
+
+  // ============================================================
+  // La nuit magique : un clic sur la lune
+  // ============================================================
+  // La page s'assombrit, la lune grossit au milieu du ciel, le traineau passe
+  // devant en ombre chinoise, la lune ouvre les yeux et fait un clin d'oeil,
+  // puis une pluie d'etoiles filantes : fais un voeu.
+  let moonMagicUntil = 0;
+  let moonSilhouette = null;
+
+  function silhouetteCanvas() {
+    if (moonSilhouette) return moonSilhouette;
+    const dark = new Proxy({}, { get: () => "#0a0f24" });
+    const scale = 3;
+    const deer = spriteCanvas(REINDEER[0], dark, scale, false);
+    const deer2 = spriteCanvas(REINDEER[1], dark, scale, false);
+    const sleigh = spriteCanvas(SLEIGH, dark, scale, false);
+    const c = document.createElement("canvas");
+    c.width = 160 + sleigh.width;
+    c.height = Math.max(sleigh.height, deer.height + 12);
+    const ctx = c.getContext("2d");
+    ctx.strokeStyle = "#0a0f24";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(30, 26);
+    ctx.quadraticCurveTo(110, 40, 172, 30);
+    ctx.stroke();
+    [deer, deer2, deer].forEach((d, i) => ctx.drawImage(d, i * 48, 4 + (i % 2) * 4));
+    ctx.drawImage(sleigh, 160, 0);
+    moonSilhouette = c;
+    return c;
+  }
+
+  function moonMagic() {
+    if (Date.now() < moonMagicUntil) return;
+    const DURATION = 10500;
+    moonMagicUntil = Date.now() + DURATION + 1500;
+    const moon = fx.moon;
+    const root = document.documentElement;
+    if (reduced) {
+      toast("La lune te sourit. Fais un voeu !", 5000);
+      return;
+    }
+    // 1. La nuit tombe, la lune vient au milieu du ciel
+    const r = moon.getBoundingClientRect();
+    const cx = innerWidth / 2, cy = Math.min(innerHeight * 0.36, 300);
+    moon.style.setProperty("--to-x", `${cx - (r.left + r.width / 2)}px`);
+    moon.style.setProperty("--to-y", `${cy - (r.top + r.height / 2)}px`);
+    root.classList.add("noel-moonmagic");
+    moon.classList.add("magic");
+    playSound("bells");
+    // 2. Le traineau en ombre chinoise devant la lune
+    setTimeout(() => {
+      const sil = silhouetteCanvas();
+      const img = el("canvas", "moon-sleigh", document.body);
+      img.width = sil.width;
+      img.height = sil.height;
+      img.getContext("2d").drawImage(sil, 0, 0);
+      const w = sil.width, h = sil.height;
+      img.style.left = `${cx - w / 2}px`;
+      img.style.top = `${cy - h / 2}px`;
+      img.animate([
+        { transform: `translate(${innerWidth / 2 + w}px, 40px) rotate(-8deg)` },
+        { transform: "translate(0px, -10px) rotate(-4deg)", offset: 0.5 },
+        { transform: `translate(${-innerWidth / 2 - w}px, -70px) rotate(-10deg)` },
+      ], { duration: 3600, easing: "linear" }).onfinish = () => img.remove();
+      playSound("bells");
+      setTimeout(() => playSound("bells"), 1500);
+    }, 1300);
+    // 3. La lune ouvre les yeux, sourit, et fait un clin d'oeil
+    setTimeout(() => moon.classList.add("face"), 4900);
+    setTimeout(() => moon.classList.add("wink"), 6000);
+    setTimeout(() => moon.classList.remove("wink"), 6400);
+    // 4. Pluie d'etoiles filantes
+    setTimeout(() => {
+      const t = performance.now();
+      for (let i = 0; i < 28; i++) {
+        const speed = 700 + Math.random() * 500;
+        const a = Math.PI * (0.78 + Math.random() * 0.1); // vers le bas a gauche
+        fx.meteors.push({
+          x: innerWidth * (0.25 + Math.random() * 0.9), y: -20 + Math.random() * innerHeight * 0.35,
+          vx: Math.cos(a) * speed, vy: Math.sin(a) * speed * 0.6, // vers le bas, a gauche
+          t0: t + Math.random() * 2600, life: 900 + Math.random() * 500,
+        });
+      }
+      playSound("music");
+      toast("Une pluie d'etoiles filantes... fais un voeu !", 5500);
+    }, 6600);
+    // 5. Retour a la normale
+    setTimeout(() => {
+      moon.classList.remove("face", "wink");
+      moon.classList.remove("magic");
+      root.classList.remove("noel-moonmagic");
+    }, DURATION);
+  }
+
+  // La lune est sous le contenu de la page : on regarde si le clic tombe
+  // dessus, ailleurs que sur un bouton, une carte de salon ou un panneau.
+  function onMoonPoint(e) {
+    if (!fx.moon) return false;
+    if (e.target.closest && e.target.closest("button, a, input, textarea, select, .room-card, .guide-card, .chat-panel, .noel-pop, header, .active-bar, .noel-gift, dialog")) return false;
+    const r = fx.moon.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    return Math.hypot(e.clientX - cx, e.clientY - cy) <= r.width / 2 + 6;
+  }
+
+  let moonHoverRaf = null;
+  function onMoonHover(e) {
+    if (moonHoverRaf) return;
+    moonHoverRaf = requestAnimationFrame(() => {
+      moonHoverRaf = null;
+      document.documentElement.classList.toggle("noel-moon-hover", onMoonPoint(e));
+    });
   }
 
   // Le cadeau tombe jusqu'en bas ; un clic l'ouvre (une papillote)
@@ -1543,6 +1689,8 @@
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePopovers(); });
     addEventListener("resize", () => [adventPop, wardrobePop].forEach((p) => p && p._place && p._place()));
     document.addEventListener("pointerdown", onSleighClick, true);
+    document.addEventListener("click", (e) => { if (onMoonPoint(e)) moonMagic(); });
+    document.addEventListener("mousemove", onMoonHover, { passive: true });
     document.addEventListener("click", (e) => {
       if (Date.now() < swallowClickUntil) { e.preventDefault(); e.stopPropagation(); }
     }, true);
@@ -1580,5 +1728,6 @@
     toast,
     hash,
     sleighNow() { sleighForced = Date.now(); }, // pour les curieux, depuis la console
+    moonMagic,
   };
 })(window);
